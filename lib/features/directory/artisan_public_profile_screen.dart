@@ -224,7 +224,7 @@ class _PortfolioVideoPlayerState extends State<PortfolioVideoPlayer> {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
-          return const Center(child: Icon(Icons.broken_video_outlined, size: 38));
+          return const Center(child: Icon(Icons.error_outline, size: 38));
         }
         return Stack(
           alignment: Alignment.center,
