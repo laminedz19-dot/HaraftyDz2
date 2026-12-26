@@ -71,7 +71,10 @@ fun ServicesTab(services: List<AdminServiceRow>, onActive: (String, Boolean) -> 
         if (services.isEmpty()) item { Text("لا توجد خدمات في قاعدة البيانات") }
         items(services, key = { it.id }) { service ->
             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text(service.title, style = MaterialTheme.typography.titleMedium); Text("الحرفي: ${service.artisan_id.take(8)}…"); Text(if (service.is_active) "الحالة: نشطة" else "الحالة: متوقفة")
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onClick = { onActive(service.id, !service.is_active) }, modifier = Modifier.weight(1f)) { Text(if (service.is_active) "إيقاف" else "تفعيل") }; OutlinedButton(onClick = {}, modifier = Modifier.weight(1f)) { Text("التفاصيل") } }
+                Button(
+                    onClick = { onActive(service.id, !service.is_active) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+                ) { Text(if (service.is_active) "إيقاف الخدمة" else "تفعيل الخدمة") }
             } }
         }
     }
