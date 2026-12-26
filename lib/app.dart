@@ -25,7 +25,10 @@ class _HaraftyAppState extends State<HaraftyApp> {
       scaffoldBackgroundColor: const Color(0xFFF7F9F8),
       appBarTheme: const AppBarTheme(centerTitle: false),
       inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-      cardTheme: CardThemeData(elevation: 0, margin: const EdgeInsets.symmetric(vertical: 6)),
+      cardTheme: const CardThemeData(
+        elevation: 0,
+        margin: EdgeInsets.symmetric(vertical: 6),
+      ),
     ),
     home: AppConfig.isConfigured
         ? AuthGate(onLocaleChanged: _setLocale)
@@ -36,11 +39,11 @@ class _HaraftyAppState extends State<HaraftyApp> {
 class _ConfigurationScreen extends StatelessWidget {
   const _ConfigurationScreen();
   @override
-  Widget build(BuildContext context) => const Directionality(
+  Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
       body: Center(
-        child: Padding(
+        child: const Padding(
           padding: EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: 480),
