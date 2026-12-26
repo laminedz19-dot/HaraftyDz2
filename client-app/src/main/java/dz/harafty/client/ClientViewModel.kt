@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 @Serializable
 data class ServiceRow(
@@ -54,6 +55,18 @@ data class CommuneRow(
     val name_ar: String,
     val name_fr: String,
     val is_active: Boolean = true
+)
+
+@Serializable
+data class NotificationRow(
+    val id: String,
+    val user_id: String,
+    val title: String,
+    val body: String,
+    val kind: String,
+    val data: JsonObject = JsonObject(emptyMap()),
+    val read_at: String? = null,
+    val created_at: String? = null
 )
 
 @Serializable
@@ -131,6 +144,7 @@ data class ClientUiState(
     val needsProfile: Boolean = false,
     val services: List<ServiceRow> = emptyList(),
     val customerRequests: List<ArtisanRequestRow> = emptyList(),
+    val notifications: List<NotificationRow> = emptyList(),
     val communes: List<CommuneRow> = emptyList(),
     val artisanProfile: ArtisanProfileRow? = null,
     val categories: List<CategoryRow> = emptyList(),
@@ -152,6 +166,7 @@ class ClientViewModel : ViewModel() {
             loadProfile()
             loadServices()
             loadCustomerRequests()
+            loadNotifications()
         }
     }
 
@@ -181,6 +196,7 @@ class ClientViewModel : ViewModel() {
                 loadProfile()
                 loadServices()
                 loadCustomerRequests()
+                loadNotifications()
             }.onFailure { fail(it, "تعذر تسجيل الدخول") }
         }
     }
@@ -219,6 +235,7 @@ class ClientViewModel : ViewModel() {
                     )
                     loadServices()
                     loadCustomerRequests()
+                    loadNotifications()
                 } else {
                     _state.value = _state.value.copy(
                         isRegisterMode = false,
@@ -263,6 +280,7 @@ class ClientViewModel : ViewModel() {
                 _state.value = _state.value.copy(needsProfile = false, isLoading = false, notice = "تم حفظ الملف الشخصي")
                 loadServices()
                 loadCustomerRequests()
+                loadNotifications()
             }.onFailure { fail(it, "تعذر إنشاء الملف الشخصي") }
         }
     }
@@ -294,6 +312,33 @@ class ClientViewModel : ViewModel() {
             }.onSuccess {
                 _state.value = _state.value.copy(services = it, isLoading = false)
             }.onFailure { fail(it, "تعذر جلب الخدمات") }
+        }
+    }
+
+    fun loadNotifications() {
+        val userId = client.auth.currentUserOrNull()?.id ?: return
+        viewModelScope.launch {
+            runCatching {
+                client.from("notifications").select {
+                    filter { eq("user_id", userId) }
+                }.decodeList<NotificationRow>()
+            }.onSuccess {
+                _state.value = _state.value.copy(notifications = it)
+            }.onFailure { fail(it, "تعذر تحميل الإشعارات") }
+        }
+    }
+
+    fun markNotificationRead(notificationId: String) {
+        viewModelScope.launch {
+            runCatching {
+                client.from("notifications").update({
+                    set("read_at", java.time.Instant.now().toString())
+                }) {
+                    filter { eq("id", notificationId) }
+                }
+            }.onSuccess {
+                loadNotifications()
+            }.onFailure { fail(it, "تعذر تحديث الإشعار") }
         }
     }
 
@@ -340,6 +385,7 @@ class ClientViewModel : ViewModel() {
                     error = null
                 )
                 loadCustomerRequests()
+                loadNotifications()
             }.onFailure { fail(it, "تعذر إرسال طلب الخدمة") }
         }
     }
