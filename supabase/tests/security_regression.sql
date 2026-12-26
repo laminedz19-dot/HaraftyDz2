@@ -90,10 +90,20 @@ begin
 
   if exists (
     select 1
+    from public.user_roles ur
+    join auth.users u on u.id = ur.user_id
+    where ur.role = 'admin'::public.app_role
+      and lower(u.email) is distinct from 'laminedz.19@gmail.com'
+  ) then
+    raise exception 'only laminedz.19@gmail.com may hold the admin role';
+  end if;
+
+  if exists (
+    select 1
     from pg_policies
     where schemaname = 'public'
       and tablename in ('user_roles', 'artisan_services', 'service_requests', 'profiles', 'financial_transactions', 'admin_audit_logs')
-      and coalesce(qual, '') ilike '%moderator%'
+      and (coalesce(qual, '') ilike '%moderator%' or coalesce(with_check, '') ilike '%moderator%')
   ) then
     raise exception 'moderator role must not grant administrative read access';
   end if;
