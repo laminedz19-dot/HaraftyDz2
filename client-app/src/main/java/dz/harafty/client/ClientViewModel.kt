@@ -57,6 +57,18 @@ data class CommuneRow(
 )
 
 @Serializable
+data class ServiceAreaRow(
+    val artisan_id: String,
+    val commune_id: String
+)
+
+@Serializable
+data class NewServiceAreaRow(
+    val artisan_id: String,
+    val commune_id: String
+)
+
+@Serializable
 data class NewServiceRequestRow(
     val customer_id: String,
     val artisan_id: String,
@@ -102,7 +114,9 @@ private data class ArtisanDashboardData(
     val profile: ArtisanProfileRow?,
     val categories: List<CategoryRow>,
     val services: List<ServiceRow>,
-    val requests: List<ArtisanRequestRow>
+    val requests: List<ArtisanRequestRow>,
+    val serviceAreas: List<ServiceAreaRow>,
+    val communes: List<CommuneRow>
 )
 
 data class ClientUiState(
@@ -119,6 +133,7 @@ data class ClientUiState(
     val communes: List<CommuneRow> = emptyList(),
     val artisanProfile: ArtisanProfileRow? = null,
     val categories: List<CategoryRow> = emptyList(),
+    val serviceAreas: List<ServiceAreaRow> = emptyList(),
     val artisanServices: List<ServiceRow> = emptyList(),
     val artisanRequests: List<ArtisanRequestRow> = emptyList(),
     val error: String? = null,
@@ -318,6 +333,11 @@ class ClientViewModel : ViewModel() {
                 val categories = client.from("categories").select {
                     filter { eq("is_active", true) }
                 }.decodeList<CategoryRow>()
+                val communes = if (_state.value.communes.isNotEmpty()) _state.value.communes else {
+                    client.from("communes").select {
+                        filter { eq("is_active", true) }
+                    }.decodeList<CommuneRow>()
+                }
                 val profile = client.from("artisan_profiles").select {
                     filter { eq("user_id", userId) }
                 }.decodeList<ArtisanProfileRow>().firstOrNull()
@@ -331,16 +351,55 @@ class ClientViewModel : ViewModel() {
                         filter { eq("artisan_id", userId) }
                     }.decodeList<ArtisanRequestRow>()
                 }
-                ArtisanDashboardData(profile, categories, services, requests)
-            }.onSuccess { (profile, categories, services, requests) ->
+                val serviceAreas = if (profile == null) emptyList() else {
+                    client.from("service_areas").select {
+                        filter { eq("artisan_id", userId) }
+                    }.decodeList<ServiceAreaRow>()
+                }
+                ArtisanDashboardData(profile, categories, services, requests, serviceAreas, communes)
+            }.onSuccess { (profile, categories, services, requests, serviceAreas, communes) ->
                 _state.value = _state.value.copy(
                     artisanProfile = profile,
                     categories = categories,
+                    communes = communes,
+                    serviceAreas = serviceAreas,
                     artisanServices = services,
                     artisanRequests = requests,
                     isLoading = false
                 )
             }.onFailure { fail(it, "تعذر تحميل فضاء الحرفي") }
+        }
+    }
+
+    fun addServiceArea(communeId: String) {
+        val userId = client.auth.currentUserOrNull()?.id ?: return showError("سجّل الدخول أولًا")
+        if (communeId.isBlank()) return showError("اختر البلدية أولًا")
+        viewModelScope.launch {
+            busy(true)
+            runCatching {
+                client.from("service_areas").insert(NewServiceAreaRow(userId, communeId))
+            }.onSuccess {
+                _state.value = _state.value.copy(isLoading = false, notice = "تمت إضافة البلدية إلى مناطق عملك")
+                loadArtisanDashboard()
+            }.onFailure { fail(it, "تعذر إضافة البلدية") }
+        }
+    }
+
+    fun removeServiceArea(communeId: String) {
+        val userId = client.auth.currentUserOrNull()?.id ?: return showError("سجّل الدخول أولًا")
+        viewModelScope.launch {
+            busy(true)
+            runCatching {
+                client.from("service_areas").delete {
+                    filter {
+                        eq("artisan_id", userId)
+                        eq("commune_id", communeId)
+                    }
+                }
+            }.onSuccess {
+                _state.value = _state.value.copy(isLoading = false, notice = "تم حذف البلدية من مناطق عملك")
+                loadArtisanDashboard()
+            }.onFailure { fail(it, "تعذر حذف البلدية") }
         }
     }
 
