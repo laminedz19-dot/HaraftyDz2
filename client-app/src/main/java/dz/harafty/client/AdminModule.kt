@@ -32,9 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
-fun AdminModule(onBack: () -> Unit, vm: AdminViewModel = viewModel()) {
+fun AdminModule(onBack: () -> Unit, onAdminSignOut: () -> Unit, vm: AdminViewModel = viewModel()) {
     val state by vm.state.collectAsState()
-    if (state.isAuthenticated) AdminDashboard(state, vm, onBack)
+    if (state.isAuthenticated) AdminDashboard(state, vm, onBack, onAdminSignOut)
     else AdminLogin(state, vm::updateEmail, vm::updatePassword, vm::signIn, onBack)
 }
 
@@ -53,8 +53,8 @@ fun AdminLogin(state: AdminUiState, onEmail: (String) -> Unit, onPassword: (Stri
 }
 
 @Composable
-fun AdminDashboard(state: AdminUiState, vm: AdminViewModel, onBack: () -> Unit) {
-    Scaffold(topBar = { TopAppBar(title = { Text("لوحة الإدارة") }, actions = { TextButton(onClick = { vm.signOut(); onBack() }) { Text("خروج") } }) }) { padding ->
+fun AdminDashboard(state: AdminUiState, vm: AdminViewModel, onBack: () -> Unit, onAdminSignOut: () -> Unit) {
+    Scaffold(topBar = { TopAppBar(title = { Text("لوحة الإدارة") }, actions = { TextButton(onClick = { vm.signOut(); onAdminSignOut(); onBack() }) { Text("خروج") } }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             TabRow(selectedTabIndex = state.tab) { Tab(selected = state.tab == 0, onClick = { vm.selectTab(0) }, text = { Text("الخدمات (${state.services.size})") }); Tab(selected = state.tab == 1, onClick = { vm.selectTab(1) }, text = { Text("الطلبات (${state.requests.size})") }); Tab(selected = state.tab == 2, onClick = { vm.selectTab(2) }, text = { Text("الإحصائيات") }) }
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
