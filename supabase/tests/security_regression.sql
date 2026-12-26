@@ -137,3 +137,20 @@ begin
   end if;
 end
 $$;
+
+
+-- Verify the role helper cannot be used to probe another account's roles.
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$
+begin
+  if public.has_role('22222222-2222-2222-2222-222222222222'::uuid, 'admin'::public.app_role) then
+    raise exception 'public.has_role must not reveal another user role';
+  end if;
+  if private.has_role('22222222-2222-2222-2222-222222222222'::uuid, 'admin'::public.app_role) then
+    raise exception 'private.has_role must not reveal another user role';
+  end if;
+end
+$$;
+rollback;
