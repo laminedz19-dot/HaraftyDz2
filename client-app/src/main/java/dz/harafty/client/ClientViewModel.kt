@@ -58,6 +58,31 @@ data class CommuneRow(
 )
 
 @Serializable
+data class ConversationRow(
+    val id: String,
+    val request_id: String? = null,
+    val created_at: String? = null
+)
+
+@Serializable
+data class MessageRow(
+    val id: String,
+    val conversation_id: String,
+    val sender_id: String,
+    val body: String,
+    val attachment_path: String? = null,
+    val created_at: String? = null,
+    val read_at: String? = null
+)
+
+@Serializable
+data class NewMessageRow(
+    val conversation_id: String,
+    val sender_id: String,
+    val body: String
+)
+
+@Serializable
 data class NotificationRow(
     val id: String,
     val user_id: String,
@@ -139,6 +164,7 @@ data class ClientUiState(
     val phone: String = "",
     val isRegisterMode: Boolean = false,
     val isAuthenticated: Boolean = false,
+    val currentUserId: String? = null,
     val isGuest: Boolean = false,
     val isDesignatedSupervisor: Boolean = false,
     val isLoading: Boolean = false,
@@ -146,6 +172,8 @@ data class ClientUiState(
     val services: List<ServiceRow> = emptyList(),
     val customerRequests: List<ArtisanRequestRow> = emptyList(),
     val notifications: List<NotificationRow> = emptyList(),
+    val conversations: List<ConversationRow> = emptyList(),
+    val messages: List<MessageRow> = emptyList(),
     val communes: List<CommuneRow> = emptyList(),
     val artisanProfile: ArtisanProfileRow? = null,
     val categories: List<CategoryRow> = emptyList(),
@@ -165,12 +193,14 @@ class ClientViewModel : ViewModel() {
         if (client.auth.currentSessionOrNull() != null) {
             _state.value = _state.value.copy(
                 isAuthenticated = true,
+                currentUserId = client.auth.currentUserOrNull()?.id,
                 isDesignatedSupervisor = isDesignatedSupervisorAccount()
             )
             loadProfile()
             loadServices()
             loadCustomerRequests()
             loadNotifications()
+            loadConversations()
         }
     }
 
@@ -196,11 +226,12 @@ class ClientViewModel : ViewModel() {
                     password = s.password
                 }
             }.onSuccess {
-                _state.value = _state.value.copy(isAuthenticated = true, isGuest = false, isDesignatedSupervisor = isDesignatedSupervisorAccount(), isLoading = false, error = null)
+                _state.value = _state.value.copy(isAuthenticated = true, isGuest = false, currentUserId = client.auth.currentUserOrNull()?.id, isDesignatedSupervisor = isDesignatedSupervisorAccount(), isLoading = false, error = null)
                 loadProfile()
                 loadServices()
                 loadCustomerRequests()
                 loadNotifications()
+                loadConversations()
             }.onFailure { fail(it, "تعذر تسجيل الدخول") }
         }
     }
@@ -231,6 +262,7 @@ class ClientViewModel : ViewModel() {
                 if (userId != null) {
                     _state.value = _state.value.copy(
                         isAuthenticated = true,
+                        currentUserId = userId,
                         isGuest = false,
                         isDesignatedSupervisor = isDesignatedSupervisorAccount(),
                         isRegisterMode = false,
@@ -241,6 +273,7 @@ class ClientViewModel : ViewModel() {
                     loadServices()
                     loadCustomerRequests()
                     loadNotifications()
+                    loadConversations()
                 } else {
                     _state.value = _state.value.copy(
                         isRegisterMode = false,
@@ -286,6 +319,7 @@ class ClientViewModel : ViewModel() {
                 loadServices()
                 loadCustomerRequests()
                 loadNotifications()
+                loadConversations()
             }.onFailure { fail(it, "تعذر إنشاء الملف الشخصي") }
         }
     }
@@ -317,6 +351,60 @@ class ClientViewModel : ViewModel() {
             }.onSuccess {
                 _state.value = _state.value.copy(services = it, isLoading = false)
             }.onFailure { fail(it, "تعذر جلب الخدمات") }
+        }
+    }
+
+    fun loadConversations() {
+        val userId = client.auth.currentUserOrNull()?.id ?: return
+        viewModelScope.launch {
+            runCatching {
+                client.from("conversations").select().decodeList<ConversationRow>()
+            }.onSuccess {
+                _state.value = _state.value.copy(conversations = it)
+            }.onFailure { fail(it, "تعذر تحميل المحادثات") }
+        }
+    }
+
+    fun loadMessages(conversationId: String) {
+        viewModelScope.launch {
+            runCatching {
+                client.from("messages").select {
+                    filter { eq("conversation_id", conversationId) }
+                }.decodeList<MessageRow>()
+            }.onSuccess {
+                _state.value = _state.value.copy(messages = it)
+            }.onFailure { fail(it, "تعذر تحميل الرسائل") }
+        }
+    }
+
+    fun sendMessage(conversationId: String, body: String) {
+        val userId = client.auth.currentUserOrNull()?.id ?: return showError("سجّل الدخول أولًا")
+        if (body.isBlank()) return
+        viewModelScope.launch {
+            runCatching {
+                client.from("messages").insert(NewMessageRow(conversationId, userId, body.trim()))
+            }.onSuccess {
+                loadMessages(conversationId)
+                loadNotifications()
+            }.onFailure { fail(it, "تعذر إرسال الرسالة") }
+        }
+    }
+
+    fun markMessageRead(messageId: String) {
+        viewModelScope.launch {
+            runCatching {
+                client.from("messages").update({
+                    set("read_at", java.time.Instant.now().toString())
+                }) {
+                    filter { eq("id", messageId) }
+                }
+            }.onSuccess {
+                _state.value = _state.value.copy(
+                    messages = _state.value.messages.map { message ->
+                        if (message.id == messageId) message.copy(read_at = java.time.Instant.now().toString()) else message
+                    }
+                )
+            }.onFailure { fail(it, "تعذر تحديث حالة قراءة الرسالة") }
         }
     }
 
@@ -391,6 +479,7 @@ class ClientViewModel : ViewModel() {
                 )
                 loadCustomerRequests()
                 loadNotifications()
+                loadConversations()
             }.onFailure { fail(it, "تعذر إرسال طلب الخدمة") }
         }
     }
