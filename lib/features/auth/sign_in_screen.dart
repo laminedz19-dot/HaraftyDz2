@@ -17,6 +17,7 @@ class SignInScreen extends StatefulWidget {
 
 class _SignInScreenState extends State<SignInScreen> {
   final _phone = TextEditingController();
+  final _fullName = TextEditingController();
   final _code = TextEditingController();
   bool _codeSent = false;
   bool _busy = false;
@@ -28,12 +29,20 @@ class _SignInScreenState extends State<SignInScreen> {
   @override
   void dispose() {
     _phone.dispose();
+    _fullName.dispose();
     _code.dispose();
     super.dispose();
   }
 
   Future<void> _sendCode() async {
     final phone = _phone.text.trim();
+    if (_createAccount && _fullName.text.trim().length < 3) {
+      setState(() {
+        _message = AppText.get(context, 'أدخل اسمك الكامل قبل إنشاء الحساب.', 'Saisissez votre nom complet avant de créer le compte.');
+        _messageIsError = true;
+      });
+      return;
+    }
     if (phone.isEmpty || !phone.startsWith('+')) {
       setState(() {
         _message = AppText.get(
@@ -47,7 +56,10 @@ class _SignInScreenState extends State<SignInScreen> {
     }
     setState(() { _busy = true; _message = null; });
     try {
-      await _client.auth.signInWithOtp(phone: phone);
+      await _client.auth.signInWithOtp(
+        phone: phone,
+        data: _createAccount ? {'full_name': _fullName.text.trim()} : null,
+      );
       if (mounted) {
         setState(() {
           _codeSent = true;
@@ -222,6 +234,16 @@ class _SignInScreenState extends State<SignInScreen> {
                                   ),
                                 ),
                               ],
+                              if (!_codeSent && _createAccount) ...[
+                                _AuthField(
+                                  controller: _fullName,
+                                  label: fr ? 'Nom complet' : 'الاسم الكامل',
+                                  icon: Icons.person_outline_rounded,
+                                  keyboardType: TextInputType.name,
+                                  enabled: !_busy,
+                                ),
+                                const SizedBox(height: 13),
+                              ],
                               _AuthField(
                                 controller: _phone,
                                 label: fr ? 'Numéro de téléphone (+213...)' : 'رقم الهاتف (+213...)',
@@ -356,7 +378,7 @@ class _AuthHero extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(24, 28, 24, 54),
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 58),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -402,7 +424,24 @@ class _AuthHero extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 4),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                decoration: BoxDecoration(
+                  color: _gold.withValues(alpha: .16),
+                  border: Border.all(color: _gold.withValues(alpha: .55)),
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.auto_awesome_rounded, size: 15, color: _gold),
+                    const SizedBox(width: 6),
+                    Text(french ? 'Artisans dans 69 wilayas' : 'حرفيون عبر 69 ولاية',
+                      style: const TextStyle(color: _gold, fontSize: 12, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
               Container(
                 width: 82,
                 height: 82,
@@ -411,6 +450,7 @@ class _AuthHero extends StatelessWidget {
                   color: Colors.white.withValues(alpha: .10),
                   border: Border.all(color: _gold.withValues(alpha: .75), width: 2),
                 ),
+                padding: const EdgeInsets.all(7),
                 child: const Icon(Icons.handyman_rounded, color: _gold, size: 43),
               ),
               const SizedBox(height: 13),
@@ -425,15 +465,15 @@ class _AuthHero extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.white.withValues(alpha: .88), fontSize: 14),
               ),
-              const SizedBox(height: 17),
+              const SizedBox(height: 20),
               Wrap(
                 alignment: WrapAlignment.center,
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _HeroPill(icon: Icons.verified_user_outlined, label: french ? 'Artisans' : 'حرفيون'),
+                  _HeroPill(icon: Icons.verified_user_outlined, label: french ? 'Confiance' : 'ثقة'),
                   _HeroPill(icon: Icons.location_on_outlined, label: french ? '69 wilayas' : '69 ولاية'),
-                  _HeroPill(icon: Icons.handshake_outlined, label: french ? 'Services' : 'خدمات'),
+                  _HeroPill(icon: Icons.handshake_outlined, label: french ? 'Proximité' : 'قرب منك'),
                 ],
               ),
             ],
