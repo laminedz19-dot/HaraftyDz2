@@ -45,6 +45,38 @@ begin
     raise exception 'anon must not write artisan service areas';
   end if;
 
+  if has_table_privilege('anon', 'public.notifications', 'SELECT') then
+    raise exception 'anon must not read notifications';
+  end if;
+
+  if has_table_privilege('authenticated', 'public.notifications', 'INSERT,DELETE,TRUNCATE') then
+    raise exception 'mobile clients must not create or delete notifications';
+  end if;
+
+  if has_column_privilege('authenticated', 'public.notifications', 'body', 'UPDATE') then
+    raise exception 'mobile clients must not edit notification content';
+  end if;
+
+  if not has_column_privilege('authenticated', 'public.notifications', 'read_at', 'UPDATE') then
+    raise exception 'users must be able to mark their own notifications read';
+  end if;
+
+  if not exists (
+    select 1 from pg_trigger
+    where tgname = 'notify_artisan_on_new_service_request'
+      and not tgisinternal
+  ) then
+    raise exception 'new service request notification trigger is missing';
+  end if;
+
+  if not exists (
+    select 1 from pg_trigger
+    where tgname = 'notify_customer_on_request_status_change'
+      and not tgisinternal
+  ) then
+    raise exception 'request status notification trigger is missing';
+  end if;
+
   select count(*) into unsecured_tables
   from pg_class c
   join pg_namespace n on n.oid = c.relnamespace
