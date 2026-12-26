@@ -71,7 +71,11 @@ fun ClientApp(vm: ClientViewModel = viewModel()) {
         return
     }
     if (showAdmin) {
-        AdminModule(onBack = { showAdmin = false })
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            MaterialTheme {
+                AdminModule(onBack = { showAdmin = false })
+            }
+        }
         return
     }
     if (state.isAuthenticated && state.needsProfile) {
