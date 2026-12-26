@@ -124,7 +124,16 @@ jobs:
       - name: Test
         run: flutter test
       - name: Build signed Android APK
-        run: flutter build apk --release
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          : "${SUPABASE_URL:?Missing SUPABASE_URL GitHub secret}"
+          : "${SUPABASE_PUBLISHABLE_KEY:?Missing SUPABASE_PUBLISHABLE_KEY GitHub secret}"
+          flutter build apk --release \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
       - name: Verify APK signature fingerprint
         env:
           EXPECTED_CERT_SHA256: 3A:0C:A9:C1:A1:0B:53:7F:E5:5D:93:C4:58:E1:0E:D6:B2:09:3B:97:AB:F9:2D:DE:63:1B:FB:63:81:E5:AA:05
@@ -165,4 +174,13 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
       - name: Build iOS simulator app without signing
-        run: flutter build ios --simulator --debug --no-codesign
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          : "${SUPABASE_URL:?Missing SUPABASE_URL GitHub secret}"
+          : "${SUPABASE_PUBLISHABLE_KEY:?Missing SUPABASE_PUBLISHABLE_KEY GitHub secret}"
+          flutter build ios --simulator --debug --no-codesign \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
