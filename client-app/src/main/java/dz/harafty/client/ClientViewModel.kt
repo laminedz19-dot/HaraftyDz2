@@ -130,6 +130,7 @@ data class ClientUiState(
     val isLoading: Boolean = false,
     val needsProfile: Boolean = false,
     val services: List<ServiceRow> = emptyList(),
+    val customerRequests: List<ArtisanRequestRow> = emptyList(),
     val communes: List<CommuneRow> = emptyList(),
     val artisanProfile: ArtisanProfileRow? = null,
     val categories: List<CategoryRow> = emptyList(),
@@ -150,6 +151,7 @@ class ClientViewModel : ViewModel() {
             _state.value = _state.value.copy(isAuthenticated = true)
             loadProfile()
             loadServices()
+            loadCustomerRequests()
         }
     }
 
@@ -178,6 +180,7 @@ class ClientViewModel : ViewModel() {
                 _state.value = _state.value.copy(isAuthenticated = true, isGuest = false, isLoading = false, error = null)
                 loadProfile()
                 loadServices()
+                loadCustomerRequests()
             }.onFailure { fail(it, "تعذر تسجيل الدخول") }
         }
     }
@@ -215,6 +218,7 @@ class ClientViewModel : ViewModel() {
                         notice = "تم إنشاء الحساب والملف الشخصي بنجاح"
                     )
                     loadServices()
+                    loadCustomerRequests()
                 } else {
                     _state.value = _state.value.copy(
                         isRegisterMode = false,
@@ -258,6 +262,7 @@ class ClientViewModel : ViewModel() {
             }.onSuccess {
                 _state.value = _state.value.copy(needsProfile = false, isLoading = false, notice = "تم حفظ الملف الشخصي")
                 loadServices()
+                loadCustomerRequests()
             }.onFailure { fail(it, "تعذر إنشاء الملف الشخصي") }
         }
     }
@@ -292,6 +297,19 @@ class ClientViewModel : ViewModel() {
         }
     }
 
+    fun loadCustomerRequests() {
+        val userId = client.auth.currentUserOrNull()?.id ?: return
+        viewModelScope.launch {
+            runCatching {
+                client.from("service_requests").select {
+                    filter { eq("customer_id", userId) }
+                }.decodeList<ArtisanRequestRow>()
+            }.onSuccess {
+                _state.value = _state.value.copy(customerRequests = it)
+            }.onFailure { fail(it, "تعذر تحميل طلباتك") }
+        }
+    }
+
     fun loadCommunes() {
         if (_state.value.communes.isNotEmpty()) return
         viewModelScope.launch {
@@ -321,6 +339,7 @@ class ClientViewModel : ViewModel() {
                     notice = "تم إرسال طلب الخدمة إلى الحرفي",
                     error = null
                 )
+                loadCustomerRequests()
             }.onFailure { fail(it, "تعذر إرسال طلب الخدمة") }
         }
     }
