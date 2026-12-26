@@ -25,16 +25,133 @@ jobs:
         run: flutter create . --platforms=android,ios --project-name haraftydz2 --org dz.harafty
       - name: Install dependencies
         run: flutter pub get
+      - name: Configure Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${ANDROID_KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64 secret}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD secret}"
+          : "${ANDROID_KEY_ALIAS:?Missing ANDROID_KEY_ALIAS secret}"
+          : "${ANDROID_KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD secret}"
+
+          mkdir -p android/app
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/haraftydz-release.jks
+          test -s android/app/haraftydz-release.jks
+
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          def prop(value):
+              value = str(value)
+              out = []
+              for i, char in enumerate(value):
+                  if char == "\\\\":
+                      out.append("\\\\\\\\")
+                  elif char in ":=#!":
+                      out.append("\\\\" + char)
+                  elif char == " " and i == 0:
+                      out.append("\\\\ ")
+                  else:
+                      out.append(char)
+              return "".join(out)
+
+          values = {
+              "storePassword": os.environ["ANDROID_KEYSTORE_PASSWORD"],
+              "keyPassword": os.environ["ANDROID_KEY_PASSWORD"],
+              "keyAlias": os.environ["ANDROID_KEY_ALIAS"],
+              "storeFile": "haraftydz-release.jks",
+          }
+          Path("android/key.properties").write_text(
+              "".join(f"{key}={prop(value)}\\n" for key, value in values.items()),
+              encoding="utf-8",
+          )
+
+          gradle = Path("android/app/build.gradle.kts")
+          if not gradle.exists():
+              raise SystemExit("Expected generated android/app/build.gradle.kts was not found")
+
+          source = gradle.read_text(encoding="utf-8")
+          if "signingConfigs" in source and 'create("release")' in source:
+              raise SystemExit("Release signing config already exists; refusing to duplicate it")
+
+          if not source.startswith("import java.util.Properties"):
+              source = "import java.util.Properties\\n\\n" + source
+
+          plugin_end = source.find("\\n}", source.find("plugins"))
+          if plugin_end < 0:
+              raise SystemExit("Could not locate the generated Gradle plugins block")
+          plugin_end += 2
+          signing_properties = """
+
+          val keystoreProperties = Properties().apply {
+              load(rootProject.file("key.properties").inputStream())
+          }
+          """
+          source = source[:plugin_end] + signing_properties + source[plugin_end:]
+
+          android_start = source.find("android {")
+          if android_start < 0:
+              raise SystemExit("Could not locate android block in generated Gradle file")
+          source = source[:android_start] + source[android_start:].replace(
+              "android {",
+              """android {
+              signingConfigs {
+                  create("release") {
+                      keyAlias = keystoreProperties["keyAlias"] as String
+                      keyPassword = keystoreProperties["keyPassword"] as String
+                      storeFile = file(keystoreProperties["storeFile"] as String)
+                      storePassword = keystoreProperties["storePassword"] as String
+                  }
+              }
+          """,
+              1,
+          )
+
+          debug_signing = 'signingConfig = signingConfigs.getByName("debug")'
+          if debug_signing not in source:
+              raise SystemExit("Could not find Flutter's default release debug-signing line")
+          source = source.replace(
+              debug_signing,
+              'signingConfig = signingConfigs.getByName("release")',
+              1,
+          )
+          gradle.write_text(source, encoding="utf-8")
+          PY
       - name: Analyze
         run: flutter analyze --no-fatal-infos
       - name: Test
         run: flutter test
-      - name: Build Android APK
+      - name: Build signed Android APK
         run: flutter build apk --release
-      - name: Upload APK
+      - name: Verify APK signature fingerprint
+        env:
+          EXPECTED_CERT_SHA256: 3A:0C:A9:C1:A1:0B:53:7F:E5:5D:93:C4:58:E1:0E:D6:B2:09:3B:97:AB:F9:2D:DE:63:1B:FB:63:81:E5:AA:05
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/apk-signature.txt
+          ACTUAL="$(awk '/certificate SHA-256 digest:/ {print $NF; exit}' /tmp/apk-signature.txt | tr '[:upper:]' '[:lower:]' | tr -d ':')"
+          EXPECTED="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr '[:upper:]' '[:lower:]' | tr -d ':')"
+          if [ -z "$ACTUAL" ] || [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "APK certificate fingerprint does not match the configured release key."
+            exit 1
+          fi
+          echo "APK signature verified and certificate fingerprint matches."
+      - name: Remove signing materials
+        if: always()
+        run: |
+          rm -f android/app/haraftydz-release.jks android/key.properties /tmp/apk-signature.txt
+      - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: haraftydz2-release-apk
+          name: haraftydz2-release-signed-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
 
