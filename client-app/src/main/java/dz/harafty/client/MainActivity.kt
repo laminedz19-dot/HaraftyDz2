@@ -465,8 +465,13 @@ private fun ArtisanDashboardScreen(
     onUpdateRequest: (String, String) -> Unit,
     onAddServiceArea: (String) -> Unit,
     onRemoveServiceArea: (String) -> Unit,
-    onMarkNotificationRead: (String) -> Unit
+    onMarkNotificationRead: (String) -> Unit,
+    onLoadConversations: () -> Unit,
+    onLoadMessages: (String) -> Unit,
+    onSendMessage: (String, String) -> Unit,
+    onMarkMessageRead: (String) -> Unit
 ) {
+    var activeConversationId by remember { mutableStateOf<String?>(null) }
     var bio by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("") }
     var categoryMenuExpanded by remember { mutableStateOf(false) }
@@ -477,6 +482,18 @@ private fun ArtisanDashboardScreen(
     var serviceDescription by remember { mutableStateOf("") }
     var minPrice by remember { mutableStateOf("") }
     var maxPrice by remember { mutableStateOf("") }
+
+    if (activeConversationId != null) {
+        ChatScreen(
+            state = state,
+            conversationId = activeConversationId!!,
+            onBack = { activeConversationId = null },
+            onRefresh = { onLoadMessages(activeConversationId!!) },
+            onSend = onSendMessage,
+            onMarkRead = onMarkMessageRead
+        )
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -493,6 +510,22 @@ private fun ArtisanDashboardScreen(
         ) {
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             state.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+            if (state.conversations.isNotEmpty()) {
+                Text("محادثاتي", style = MaterialTheme.typography.titleMedium)
+                state.conversations.forEach { conversation ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("محادثة الطلب ${conversation.request_id?.take(8) ?: "—"}")
+                        TextButton(onClick = {
+                            activeConversationId = conversation.id
+                            onLoadMessages(conversation.id)
+                        }) { Text("فتح") }
+                    }
+                }
+            }
             if (state.notifications.isNotEmpty()) {
                 Text("إشعاراتك", style = MaterialTheme.typography.titleMedium)
                 state.notifications.forEach { notification ->
@@ -644,6 +677,83 @@ private fun ArtisanDashboardScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatScreen(
+    state: ClientUiState,
+    conversationId: String,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit,
+    onSend: (String, String) -> Unit,
+    onMarkRead: (String) -> Unit
+) {
+    var draft by remember(conversationId) { mutableStateOf("") }
+    val messages = state.messages.filter { it.conversation_id == conversationId }
+
+    LaunchedEffect(conversationId, state.messages) {
+        messages
+            .filter { it.sender_id != state.currentUserId && it.read_at == null }
+            .forEach { onMarkRead(it.id) }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("المحادثة") },
+                navigationIcon = { TextButton(onClick = onBack) { Text("رجوع") } },
+                actions = { TextButton(onClick = onRefresh) { Text("تحديث") } }
+            )
+        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (messages.isEmpty()) {
+                    item { Text("لا توجد رسائل بعد. ابدأ المحادثة.") }
+                }
+                items(messages, key = { it.id }) { message ->
+                    val mine = message.sender_id == state.currentUserId
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
+                    ) {
+                        Card(Modifier.fillMaxWidth(0.88f)) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(if (mine) "أنا" else "الطرف الآخر", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Text(message.body)
+                                if (mine && message.read_at != null) {
+                                    Text("تمت القراءة", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    label = { Text("اكتب رسالتك") },
+                    modifier = Modifier.weight(1f),
+                    maxLines = 3
+                )
+                Button(
+                    onClick = {
+                        onSend(conversationId, draft)
+                        draft = ""
+                    },
+                    enabled = draft.isNotBlank()
+                ) { Text("إرسال") }
             }
         }
     }
