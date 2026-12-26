@@ -135,6 +135,46 @@ begin
   ) then
     raise exception 'moderator role must not grant administrative policy access';
   end if;
+
+  if has_table_privilege('authenticated', 'public.conversations', 'INSERT,UPDATE,DELETE') then
+    raise exception 'mobile clients must not create or mutate conversations directly';
+  end if;
+
+  if has_table_privilege('authenticated', 'public.conversation_members', 'INSERT,UPDATE,DELETE') then
+    raise exception 'mobile clients must not add or remove conversation members directly';
+  end if;
+
+  if has_table_privilege('anon', 'public.messages', 'SELECT,INSERT') then
+    raise exception 'anon must not read or send messages';
+  end if;
+
+  if not has_table_privilege('authenticated', 'public.messages', 'INSERT') then
+    raise exception 'authenticated conversation members must be able to send messages';
+  end if;
+
+  if has_column_privilege('authenticated', 'public.messages', 'body', 'UPDATE') then
+    raise exception 'messages must not be editable by clients';
+  end if;
+
+  if not has_column_privilege('authenticated', 'public.messages', 'read_at', 'UPDATE') then
+    raise exception 'conversation members must be able to mark messages read';
+  end if;
+
+  if not exists (
+    select 1 from pg_trigger
+    where tgname = 'create_conversation_for_service_request'
+      and not tgisinternal
+  ) then
+    raise exception 'service request conversation trigger is missing';
+  end if;
+
+  if not exists (
+    select 1 from pg_indexes
+    where schemaname = 'public'
+      and indexname = 'conversations_request_id_unique_idx'
+  ) then
+    raise exception 'a service request must have at most one conversation';
+  end if;
 end
 $$;
 
