@@ -5,15 +5,19 @@ package dz.harafty.client
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -30,6 +34,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -41,20 +47,84 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 
-class MainActivity : ComponentActivity() { override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { ClientApp() } } }
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { ClientApp() }
+    }
+}
 
 @Composable
 fun ClientApp(vm: ClientViewModel = viewModel()) {
-    var showAdmin by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var showSplash by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
-    LaunchedEffect(Unit) { delay(5000); showSplash = false }
-    if (showSplash) { SplashScreen(); return }
-    if (showAdmin) { AdminModule(onBack = { showAdmin = false }); return }
+    var showAdmin by remember { mutableStateOf(false) }
+    var showArtisan by remember { mutableStateOf(false) }
+    var showSplash by remember { mutableStateOf(true) }
     val state by vm.state.collectAsState()
+
+    LaunchedEffect(Unit) {
+        delay(1800)
+        showSplash = false
+    }
+
+    if (showSplash) {
+        SplashScreen()
+        return
+    }
+    if (showAdmin) {
+        AdminModule(onBack = { showAdmin = false })
+        return
+    }
+    if (state.isAuthenticated && state.needsProfile) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            MaterialTheme {
+                ProfileSetupScreen(state, vm::updateDisplayName, vm::updatePhone, vm::completeProfile, vm::signOut)
+            }
+        }
+        return
+    }
+    if (showArtisan) {
+        LaunchedEffect(Unit) { vm.loadArtisanDashboard() }
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            MaterialTheme {
+                ArtisanDashboardScreen(
+                    state = state,
+                    onBack = { showArtisan = false },
+                    onRefresh = vm::loadArtisanDashboard,
+                    onBecomeArtisan = vm::becomeArtisan,
+                    onPublishService = vm::publishService,
+                    onUpdateRequest = vm::updateArtisanRequestStatus
+                )
+            }
+        }
+        return
+    }
+
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme {
-            if (!state.isAuthenticated && !state.isGuest) AuthScreen(state, vm::updateEmail, vm::updatePassword, vm::updateDisplayName, vm::updatePhone, { if (state.isRegisterMode) vm.signUp() else vm.signIn() }, { vm.setRegisterMode(!state.isRegisterMode) }, vm::browseAsGuest)
-            else ClientServicesScreen(state, vm::loadServices, vm::signOut, vm::updateDisplayName, vm::updatePhone, vm::saveProfile, onAdmin = { showAdmin = true })
+            if (!state.isAuthenticated && !state.isGuest) {
+                AuthScreen(
+                    state,
+                    vm::updateEmail,
+                    vm::updatePassword,
+                    vm::updateDisplayName,
+                    vm::updatePhone,
+                    { if (state.isRegisterMode) vm.signUp() else vm.signIn() },
+                    { vm.setRegisterMode(!state.isRegisterMode) },
+                    vm::browseAsGuest
+                )
+            } else {
+                ClientServicesScreen(
+                    state = state,
+                    onRefresh = vm::loadServices,
+                    onLogout = vm::signOut,
+                    onName = vm::updateDisplayName,
+                    onPhone = vm::updatePhone,
+                    onSave = vm::saveProfile,
+                    onAdmin = { showAdmin = true },
+                    onArtisan = { showArtisan = true },
+                    onRequestService = vm::createServiceRequest
+                )
+            }
         }
     }
 }
@@ -82,9 +152,22 @@ private fun SplashScreen() {
 }
 
 @Composable
-private fun AuthScreen(state: ClientUiState, onEmail: (String) -> Unit, onPassword: (String) -> Unit, onName: (String) -> Unit, onPhone: (String) -> Unit, onSubmit: () -> Unit, onToggle: () -> Unit, onGuest: () -> Unit) {
+private fun AuthScreen(
+    state: ClientUiState,
+    onEmail: (String) -> Unit,
+    onPassword: (String) -> Unit,
+    onName: (String) -> Unit,
+    onPhone: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onToggle: () -> Unit,
+    onGuest: () -> Unit
+) {
     Scaffold(topBar = { TopAppBar(title = { Text("حرفتي DZ") }) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.fillMaxSize().padding(padding).padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Text(if (state.isRegisterMode) "إنشاء حساب جديد" else "مرحبًا بك", style = MaterialTheme.typography.headlineMedium)
             if (state.isRegisterMode) {
                 OutlinedTextField(state.displayName, onName, label = { Text("الاسم الكامل") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 20.dp))
@@ -92,8 +175,11 @@ private fun AuthScreen(state: ClientUiState, onEmail: (String) -> Unit, onPasswo
             }
             OutlinedTextField(state.email, onEmail, label = { Text("البريد الإلكتروني") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
             OutlinedTextField(state.password, onPassword, label = { Text("كلمة المرور") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
-            state.error?.let { Text(it, color = if (it.startsWith("تم")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
-            Button(onClick = onSubmit, enabled = !state.isLoading, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) { if (state.isLoading) CircularProgressIndicator(strokeWidth = 2.dp) else Text(if (state.isRegisterMode) "إنشاء الحساب" else "تسجيل الدخول") }
+            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
+            state.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp)) }
+            Button(onClick = onSubmit, enabled = !state.isLoading, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+                if (state.isLoading) CircularProgressIndicator(strokeWidth = 2.dp) else Text(if (state.isRegisterMode) "إنشاء الحساب" else "تسجيل الدخول")
+            }
             TextButton(onClick = onToggle) { Text(if (state.isRegisterMode) "لديك حساب؟ سجّل الدخول" else "ليس لديك حساب؟ أنشئ حسابًا") }
             OutlinedButton(onClick = onGuest, enabled = !state.isLoading, modifier = Modifier.fillMaxWidth()) { Text("التصفح بدون تسجيل") }
         }
@@ -101,35 +187,250 @@ private fun AuthScreen(state: ClientUiState, onEmail: (String) -> Unit, onPasswo
 }
 
 @Composable
-private fun ClientServicesScreen(state: ClientUiState, onRefresh: () -> Unit, onLogout: () -> Unit, onName: (String) -> Unit, onPhone: (String) -> Unit, onSave: () -> Unit, onAdmin: () -> Unit) {
-    var profileOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    if (profileOpen) {
-        ProfileScreen(state, onName, onPhone, onSave, { profileOpen = false }, onLogout)
-        return
-    }
-    Scaffold(topBar = { TopAppBar(title = { Text("حرفتي DZ") }, actions = { TextButton(onClick = onAdmin) { Text("الإشراف") }; if (state.isGuest) TextButton(onClick = onLogout) { Text("دخول") } else { TextButton(onClick = { profileOpen = true }) { Text("ملفي") }; TextButton(onClick = onLogout) { Text("خروج") } } }) }) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { if (state.isGuest) Text("أنت تتصفح كزائر — سجّل الدخول لطلب الخدمة", color = MaterialTheme.colorScheme.primary); Text("الخدمات المنشورة", style = MaterialTheme.typography.titleLarge); OutlinedButton(onClick = onRefresh, enabled = !state.isLoading, modifier = Modifier.padding(top = 8.dp)) { Text("تحديث الخدمات") } }
-            state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-            if (state.isLoading && state.services.isEmpty()) item { CircularProgressIndicator(modifier = Modifier.padding(24.dp)) }
-            if (!state.isLoading && state.services.isEmpty()) item { Text("لا توجد خدمات منشورة حاليًا") }
-            items(state.services, key = { it.id }) { service -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text(service.title, style = MaterialTheme.typography.titleMedium); service.description?.let { Text(it) }; Text("الحرفي: ${service.artisan_id.take(8)}…"); Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) { Text(formatPrice(service.price_min, service.price_max)); Button(onClick = {}, enabled = !state.isGuest) { Text(if (state.isGuest) "سجّل الدخول للطلب" else "طلب الخدمة") } } } } }
+private fun ProfileSetupScreen(
+    state: ClientUiState,
+    onName: (String) -> Unit,
+    onPhone: (String) -> Unit,
+    onSave: () -> Unit,
+    onLogout: () -> Unit
+) {
+    Scaffold(topBar = { TopAppBar(title = { Text("إكمال الملف الشخصي") }, actions = { TextButton(onClick = onLogout) { Text("خروج") } }) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.Center) {
+            Text("أكمل بياناتك للبدء في استعمال حرفتي DZ")
+            OutlinedTextField(state.displayName, onName, label = { Text("الاسم الكامل") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
+            OutlinedTextField(state.phone, onPhone, label = { Text("رقم الهاتف (اختياري)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
+            Button(onClick = onSave, enabled = !state.isLoading, modifier = Modifier.fillMaxWidth().padding(top = 18.dp)) {
+                if (state.isLoading) CircularProgressIndicator(strokeWidth = 2.dp) else Text("حفظ ومتابعة")
+            }
         }
     }
 }
 
 @Composable
-private fun ProfileScreen(state: ClientUiState, onName: (String) -> Unit, onPhone: (String) -> Unit, onSave: () -> Unit, onBack: () -> Unit, onLogout: () -> Unit) {
-    Scaffold(topBar = { TopAppBar(title = { Text("ملفي الشخصي") }, navigationIcon = { TextButton(onClick = onBack) { Text("رجوع") } }, actions = { TextButton(onClick = onLogout) { Text("خروج") } }) }) { padding ->
+private fun ClientServicesScreen(
+    state: ClientUiState,
+    onRefresh: () -> Unit,
+    onLogout: () -> Unit,
+    onName: (String) -> Unit,
+    onPhone: (String) -> Unit,
+    onSave: () -> Unit,
+    onAdmin: () -> Unit,
+    onArtisan: () -> Unit,
+    onRequestService: (String, String) -> Unit
+) {
+    var profileOpen by remember { mutableStateOf(false) }
+    var selectedService by remember { mutableStateOf<ServiceRow?>(null) }
+    var requestDescription by remember { mutableStateOf("") }
+
+    if (profileOpen) {
+        ProfileScreen(state, onName, onPhone, onSave, { profileOpen = false }, onLogout)
+        return
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("حرفتي DZ") },
+                actions = {
+                    TextButton(onClick = onAdmin) { Text("الإشراف") }
+                    if (state.isGuest) {
+                        TextButton(onClick = onLogout) { Text("دخول") }
+                    } else {
+                        TextButton(onClick = onArtisan) { Text("فضاء الحرفي") }
+                        TextButton(onClick = { profileOpen = true }) { Text("ملفي") }
+                        TextButton(onClick = onLogout) { Text("خروج") }
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                if (state.isGuest) Text("أنت تتصفح كزائر — سجّل الدخول لطلب الخدمة", color = MaterialTheme.colorScheme.primary)
+                Text("الخدمات المنشورة", style = MaterialTheme.typography.titleLarge)
+                OutlinedButton(onClick = onRefresh, enabled = !state.isLoading, modifier = Modifier.padding(top = 8.dp)) { Text("تحديث الخدمات") }
+            }
+            state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
+            state.notice?.let { item { Text(it, color = MaterialTheme.colorScheme.primary) } }
+            if (state.isLoading && state.services.isEmpty()) item { CircularProgressIndicator(modifier = Modifier.padding(24.dp)) }
+            if (!state.isLoading && state.services.isEmpty()) item { Text("لا توجد خدمات منشورة حاليًا") }
+            items(state.services, key = { it.id }) { service ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(service.title, style = MaterialTheme.typography.titleMedium)
+                        service.description?.let { Text(it) }
+                        Text("الحرفي: ${service.artisan_id.take(8)}…")
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(formatPrice(service.price_min, service.price_max))
+                            Button(onClick = { selectedService = service; requestDescription = "" }, enabled = !state.isGuest) {
+                                Text("طلب الخدمة")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    selectedService?.let { service ->
+        AlertDialog(
+            onDismissRequest = { selectedService = null },
+            title = { Text("طلب الخدمة: ${service.title}") },
+            text = {
+                OutlinedTextField(
+                    value = requestDescription,
+                    onValueChange = { requestDescription = it },
+                    label = { Text("اشرح ما تحتاجه") },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRequestService(service.artisan_id, requestDescription)
+                        selectedService = null
+                    },
+                    enabled = requestDescription.isNotBlank()
+                ) { Text("إرسال الطلب") }
+            },
+            dismissButton = { TextButton(onClick = { selectedService = null }) { Text("إلغاء") } }
+        )
+    }
+}
+
+@Composable
+private fun ArtisanDashboardScreen(
+    state: ClientUiState,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit,
+    onBecomeArtisan: (String) -> Unit,
+    onPublishService: (String, String, String, String) -> Unit,
+    onUpdateRequest: (String, String) -> Unit
+) {
+    var bio by remember { mutableStateOf("") }
+    var serviceTitle by remember { mutableStateOf("") }
+    var serviceDescription by remember { mutableStateOf("") }
+    var minPrice by remember { mutableStateOf("") }
+    var maxPrice by remember { mutableStateOf("") }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("فضاء الحرفي") },
+                navigationIcon = { TextButton(onClick = onBack) { Text("رجوع") } },
+                actions = { TextButton(onClick = onRefresh) { Text("تحديث") } }
+            )
+        }
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            state.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+            if (state.artisanProfile == null) {
+                Text("أنشئ ملفك الحرفي لعرض خدماتك واستقبال طلبات الزبائن", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(
+                    value = bio,
+                    onValueChange = { bio = it },
+                    label = { Text("نبذة عن خبرتك ومجال عملك (اختياري)") },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(onClick = { onBecomeArtisan(bio) }, enabled = !state.isLoading) {
+                    if (state.isLoading) CircularProgressIndicator(strokeWidth = 2.dp) else Text("إنشاء ملف حرفي")
+                }
+            } else {
+                Text("ملفك الحرفي نشط", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                state.artisanProfile.bio?.let { Text(it) }
+                Text("إضافة خدمة جديدة", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(serviceTitle, { serviceTitle = it }, label = { Text("اسم الخدمة") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(serviceDescription, { serviceDescription = it }, label = { Text("وصف الخدمة") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(minPrice, { minPrice = it }, label = { Text("السعر الأدنى دج") }, modifier = Modifier.weight(1f), singleLine = true)
+                    OutlinedTextField(maxPrice, { maxPrice = it }, label = { Text("السعر الأعلى دج") }, modifier = Modifier.weight(1f), singleLine = true)
+                }
+                Button(
+                    onClick = { onPublishService(serviceTitle, serviceDescription, minPrice, maxPrice); serviceTitle = ""; serviceDescription = ""; minPrice = ""; maxPrice = "" },
+                    enabled = !state.isLoading && serviceTitle.isNotBlank()
+                ) { Text("نشر الخدمة") }
+
+                Text("خدماتي المنشورة", style = MaterialTheme.typography.titleMedium)
+                if (state.artisanServices.isEmpty()) Text("لم تنشر أي خدمة بعد")
+                state.artisanServices.forEach { service ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(service.title, style = MaterialTheme.typography.titleSmall)
+                            service.description?.let { Text(it) }
+                            Text(formatPrice(service.price_min, service.price_max))
+                            Text(if (service.is_active) "منشورة" else "موقوفة", color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+
+                Text("طلبات الزبائن", style = MaterialTheme.typography.titleMedium)
+                if (state.artisanRequests.isEmpty()) Text("لا توجد طلبات واردة حاليًا")
+                state.artisanRequests.forEach { request ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(request.description)
+                            Text("الحالة: ${request.status}")
+                            if (request.status == "pending") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { onUpdateRequest(request.id, "accepted") }) { Text("قبول") }
+                                    OutlinedButton(onClick = { onUpdateRequest(request.id, "rejected") }) { Text("رفض") }
+                                }
+                            } else if (request.status == "accepted") {
+                                Button(onClick = { onUpdateRequest(request.id, "completed") }) { Text("تحديد كمكتمل") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileScreen(
+    state: ClientUiState,
+    onName: (String) -> Unit,
+    onPhone: (String) -> Unit,
+    onSave: () -> Unit,
+    onBack: () -> Unit,
+    onLogout: () -> Unit
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("ملفي الشخصي") },
+                navigationIcon = { TextButton(onClick = onBack) { Text("رجوع") } },
+                actions = { TextButton(onClick = onLogout) { Text("خروج") } }
+            )
+        }
+    ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(24.dp)) {
             Text("بيانات الحساب", style = MaterialTheme.typography.headlineSmall)
             OutlinedTextField(state.displayName, onName, label = { Text("الاسم الكامل") }, modifier = Modifier.fillMaxWidth().padding(top = 20.dp), singleLine = true)
             OutlinedTextField(state.phone, onPhone, label = { Text("رقم الهاتف") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), singleLine = true)
-            Text(state.email, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
-            state.error?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp)) }
+            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 12.dp)) }
+            state.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp)) }
             Button(onClick = onSave, enabled = !state.isLoading, modifier = Modifier.fillMaxWidth().padding(top = 20.dp)) { Text("حفظ التغييرات") }
         }
     }
 }
 
-private fun formatPrice(min: Double?, max: Double?): String = when { min != null && max != null -> "${min.toInt()} – ${max.toInt()} دج"; min != null -> "ابتداءً من ${min.toInt()} دج"; else -> "السعر عند الطلب" }
+private fun formatPrice(min: Double?, max: Double?): String = when {
+    min != null && max != null -> "${min.toInt()} – ${max.toInt()} دج"
+    min != null -> "ابتداءً من ${min.toInt()} دج"
+    else -> "السعر عند الطلب"
+}
