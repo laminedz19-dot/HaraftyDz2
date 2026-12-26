@@ -635,7 +635,7 @@ private fun ProfileScreen(
     }
 }
 
-private fun requestStatusLabel(status: String): String = when (status) {
+internal fun requestStatusLabel(status: String): String = when (status) {
     "pending" -> "قيد الانتظار"
     "accepted" -> "مقبول"
     "in_progress" -> "قيد التنفيذ"
@@ -645,7 +645,7 @@ private fun requestStatusLabel(status: String): String = when (status) {
     else -> status
 }
 
-private fun formatPrice(min: Double?, max: Double?): String = when {
+internal fun formatPrice(min: Double?, max: Double?): String = when {
     min != null && max != null -> "${min.toInt()} – ${max.toInt()} دج"
     min != null -> "ابتداءً من ${min.toInt()} دج"
     else -> "السعر عند الطلب"
