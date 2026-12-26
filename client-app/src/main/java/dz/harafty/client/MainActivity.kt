@@ -93,18 +93,19 @@ fun ClientApp(vm: ClientViewModel = viewModel()) {
         return
     }
     if (showArtisan) {
-        LaunchedEffect(Unit) { vm.loadArtisanDashboard() }
+        LaunchedEffect(Unit) { vm.loadArtisanDashboard(); vm.loadNotifications() }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             MaterialTheme {
                 ArtisanDashboardScreen(
                     state = state,
                     onBack = { showArtisan = false },
-                    onRefresh = vm::loadArtisanDashboard,
+                    onRefresh = { vm.loadArtisanDashboard(); vm.loadNotifications() },
                     onBecomeArtisan = vm::becomeArtisan,
                     onPublishService = vm::publishService,
                     onUpdateRequest = vm::updateArtisanRequestStatus,
                     onAddServiceArea = vm::addServiceArea,
-                    onRemoveServiceArea = vm::removeServiceArea
+                    onRemoveServiceArea = vm::removeServiceArea,
+                    onMarkNotificationRead = vm::markNotificationRead
                 )
             }
         }
@@ -420,7 +421,8 @@ private fun ArtisanDashboardScreen(
     onPublishService: (String, String, String, String) -> Unit,
     onUpdateRequest: (String, String) -> Unit,
     onAddServiceArea: (String) -> Unit,
-    onRemoveServiceArea: (String) -> Unit
+    onRemoveServiceArea: (String) -> Unit,
+    onMarkNotificationRead: (String) -> Unit
 ) {
     var bio by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("") }
@@ -448,6 +450,22 @@ private fun ArtisanDashboardScreen(
         ) {
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             state.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+            if (state.notifications.isNotEmpty()) {
+                Text("إشعاراتك", style = MaterialTheme.typography.titleMedium)
+                state.notifications.forEach { notification ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(notification.title, style = MaterialTheme.typography.titleSmall)
+                            Text(notification.body)
+                            if (notification.read_at == null) {
+                                TextButton(onClick = { onMarkNotificationRead(notification.id) }) {
+                                    Text("تمييز كمقروء")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (state.artisanProfile == null) {
                 Text("أنشئ ملفك الحرفي لعرض خدماتك واستقبال طلبات الزبائن", style = MaterialTheme.typography.titleMedium)
                 Box {
