@@ -38,19 +38,20 @@ class _HaraftyAppState extends State<HaraftyApp> {
 
 class _ConfigurationScreen extends StatelessWidget {
   const _ConfigurationScreen();
+
   @override
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
       body: Center(
-        child: const Padding(
+        child: Padding(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.handyman_outlined, size: 64),
+                Icon(Icons.handyman_outlined, size: 64),
                 const SizedBox(height: 16),
                 const Text('حرفتي DZ', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
