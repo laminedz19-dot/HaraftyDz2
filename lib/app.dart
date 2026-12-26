@@ -43,7 +43,7 @@ class _ConfigurationScreen extends StatelessWidget {
     textDirection: TextDirection.rtl,
     child: Scaffold(
       body: Center(
-        child: Padding(
+        child: const Padding(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
