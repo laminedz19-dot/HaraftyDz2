@@ -30,6 +30,7 @@ class AdminViewModel : ViewModel() {
     fun signIn() {
         val s = _state.value
         if (s.email.isBlank() || s.password.isBlank()) return failMessage("أدخل بيانات الدخول")
+        val previousUserId = client.auth.currentUserOrNull()?.id
         viewModelScope.launch {
             busy(true)
             runCatching {
@@ -38,7 +39,13 @@ class AdminViewModel : ViewModel() {
                 val roles = client.from("user_roles").select { filter { eq("user_id", uid) } }.decodeList<AdminRoleRow>()
                 if (s.email.trim().lowercase() != "laminedz.19@gmail.com" || roles.none { it.role == "admin" }) error("هذا الحساب غير مخوّل للإشراف")
             }.onSuccess { _state.value = _state.value.copy(isAuthenticated = true, isLoading = false); loadDashboard() }
-                .onFailure { runCatching { client.auth.signOut() }; fail(it, "فشل الدخول الإداري") }
+                .onFailure {
+                    val currentUserId = client.auth.currentUserOrNull()?.id
+                    if (currentUserId != null && currentUserId != previousUserId) {
+                        runCatching { client.auth.signOut() }
+                    }
+                    fail(it, "فشل الدخول الإداري")
+                }
         }
     }
 
