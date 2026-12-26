@@ -39,6 +39,14 @@ data class NewProfileRow(
 )
 
 @Serializable
+data class CategoryRow(
+    val id: String,
+    val name_ar: String,
+    val name_fr: String,
+    val is_active: Boolean = true
+)
+
+@Serializable
 data class NewServiceRequestRow(
     val customer_id: String,
     val artisan_id: String,
@@ -91,6 +99,7 @@ data class ClientUiState(
     val needsProfile: Boolean = false,
     val services: List<ServiceRow> = emptyList(),
     val artisanProfile: ArtisanProfileRow? = null,
+    val categories: List<CategoryRow> = emptyList(),
     val artisanServices: List<ServiceRow> = emptyList(),
     val artisanRequests: List<ArtisanRequestRow> = emptyList(),
     val error: String? = null,
@@ -274,6 +283,9 @@ class ClientViewModel : ViewModel() {
         viewModelScope.launch {
             busy(true)
             runCatching {
+                val categories = client.from("categories").select {
+                    filter { eq("is_active", true) }
+                }.decodeList<CategoryRow>()
                 val profile = client.from("artisan_profiles").select {
                     filter { eq("user_id", userId) }
                 }.decodeList<ArtisanProfileRow>().firstOrNull()
@@ -287,10 +299,11 @@ class ClientViewModel : ViewModel() {
                         filter { eq("artisan_id", userId) }
                     }.decodeList<ArtisanRequestRow>()
                 }
-                Triple(profile, services, requests)
-            }.onSuccess { (profile, services, requests) ->
+                Triple(profile, categories, services, requests)
+            }.onSuccess { (profile, categories, services, requests) ->
                 _state.value = _state.value.copy(
                     artisanProfile = profile,
+                    categories = categories,
                     artisanServices = services,
                     artisanRequests = requests,
                     isLoading = false
@@ -299,12 +312,12 @@ class ClientViewModel : ViewModel() {
         }
     }
 
-    fun becomeArtisan(bio: String) {
+    fun becomeArtisan(bio: String, categoryId: String?) {
         val userId = client.auth.currentUserOrNull()?.id ?: return showError("سجّل الدخول أولًا")
         viewModelScope.launch {
             busy(true)
             runCatching {
-                client.from("artisan_profiles").insert(NewArtisanProfileRow(userId, bio = bio.ifBlank { null }))
+                client.from("artisan_profiles").insert(NewArtisanProfileRow(userId, category_id = categoryId, bio = bio.ifBlank { null }))
             }.onSuccess {
                 _state.value = _state.value.copy(isLoading = false, notice = "تم إنشاء ملفك الحرفي")
                 loadArtisanDashboard()
