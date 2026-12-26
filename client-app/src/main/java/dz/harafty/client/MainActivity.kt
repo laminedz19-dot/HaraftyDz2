@@ -76,7 +76,10 @@ fun ClientApp(vm: ClientViewModel = viewModel()) {
     if (showAdmin) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             MaterialTheme {
-                AdminModule(onBack = { showAdmin = false })
+                AdminModule(
+                    onBack = { showAdmin = false },
+                    onAdminSignOut = vm::signOut
+                )
             }
         }
         return
