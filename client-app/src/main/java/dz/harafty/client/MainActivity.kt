@@ -78,7 +78,8 @@ fun ClientApp(vm: ClientViewModel = viewModel()) {
             MaterialTheme {
                 AdminModule(
                     onBack = { showAdmin = false },
-                    onAdminSignOut = vm::signOut
+                    onAdminSignOut = vm::signOut,
+                    onSessionSync = vm::syncSession
                 )
             }
         }
