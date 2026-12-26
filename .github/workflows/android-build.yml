@@ -90,10 +90,8 @@ jobs:
           client_apk="$(find client-app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)"
           [[ -n "$client_apk" ]] || { echo 'Client APK was not produced.' >&2; exit 1; }
           [[ -s "$client_apk" ]] || { echo "Client APK is empty: $client_apk" >&2; exit 1; }
-          cp -- "$client_apk" artifacts/HaraftyDz-Client-debug.apk
-          cp -- "$admin_apk" artifacts/HaraftyDz-Admin-debug.apk
-          printf 'Client APK: %s (%s bytes)\n' "$client_apk" "$(stat -c '%s' "$client_apk")"
-          printf 'Admin APK: %s (%s bytes)\n' "$admin_apk" "$(stat -c '%s' "$admin_apk")"
+          cp -- "$client_apk" artifacts/HaraftyDz-debug.apk
+          printf 'Unified APK: %s (%s bytes)\\n' "$client_apk" "$(stat -c '%s' "$client_apk")"
 
       - name: Upload unified APK
         uses: actions/upload-artifact@v4
