@@ -87,6 +87,13 @@ data class ArtisanRequestRow(
     val created_at: String? = null
 )
 
+private data class ArtisanDashboardData(
+    val profile: ArtisanProfileRow?,
+    val categories: List<CategoryRow>,
+    val services: List<ServiceRow>,
+    val requests: List<ArtisanRequestRow>
+)
+
 data class ClientUiState(
     val email: String = "",
     val password: String = "",
@@ -299,7 +306,7 @@ class ClientViewModel : ViewModel() {
                         filter { eq("artisan_id", userId) }
                     }.decodeList<ArtisanRequestRow>()
                 }
-                Triple(profile, categories, services, requests)
+                ArtisanDashboardData(profile, categories, services, requests)
             }.onSuccess { (profile, categories, services, requests) ->
                 _state.value = _state.value.copy(
                     artisanProfile = profile,
