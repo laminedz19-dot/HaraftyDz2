@@ -12,6 +12,7 @@ dependencies:
   material_ui: ^1.14.0
   supabase_flutter: ^2.18.6
   image_picker: ^1.2.4
+  video_player: ^2.10.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
