@@ -612,6 +612,25 @@ class ClientViewModel : ViewModel() {
         }
     }
 
+    fun syncSession() {
+        val user = client.auth.currentUserOrNull()
+        if (client.auth.currentSessionOrNull() == null || user == null) {
+            _state.value = ClientUiState()
+        } else {
+            _state.value = _state.value.copy(
+                isAuthenticated = true,
+                isGuest = false,
+                currentUserId = user.id,
+                isDesignatedSupervisor = isDesignatedSupervisorAccount()
+            )
+            loadProfile()
+            loadServices()
+            loadCustomerRequests()
+            loadNotifications()
+            loadConversations()
+        }
+    }
+
     fun signOut() {
         viewModelScope.launch {
             runCatching { client.auth.signOut() }
