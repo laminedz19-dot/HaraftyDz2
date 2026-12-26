@@ -251,7 +251,9 @@ private fun ClientServicesScreen(
             TopAppBar(
                 title = { Text("حرفتي DZ") },
                 actions = {
-                    TextButton(onClick = onAdmin) { Text("الإشراف") }
+                    if (state.isDesignatedSupervisor) {
+                        TextButton(onClick = onAdmin) { Text("الإشراف") }
+                    }
                     if (state.isGuest) {
                         TextButton(onClick = onLogout) { Text("دخول") }
                     } else {
