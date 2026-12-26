@@ -78,7 +78,7 @@ class AdminViewModel : ViewModel() {
         }
     }
 
-    fun signOut() { viewModelScope.launch { runCatching { client.auth.signOut() }; _state.value = AdminUiState() } }
+    fun signOut() { _state.value = AdminUiState() }
     private fun busy(v: Boolean) { _state.value = _state.value.copy(isLoading = v, error = null) }
     private fun failMessage(message: String) { _state.value = _state.value.copy(error = message) }
     private fun fail(error: Throwable, fallback: String) { _state.value = _state.value.copy(isLoading = false, error = error.message ?: fallback) }
