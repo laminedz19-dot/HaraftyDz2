@@ -68,7 +68,7 @@ jobs:
               "storeFile": "haraftydz-release.jks",
           }
           Path("android/key.properties").write_text(
-              "\\n".join(f"{key}={escape_property(value)}" for key, value in properties.items()) + "\\n",
+              "\n".join(f"{key}={escape_property(value)}" for key, value in properties.items()) + "\n",
               encoding="utf-8",
           )
 
@@ -80,8 +80,8 @@ jobs:
           if 'create("release")' in source:
               raise SystemExit("Release signing config already exists; refusing duplicate insertion")
 
-          source = "import java.util.Properties\\n" + source
-          marker = re.search(r"(?m)^android\\s*\\{", source)
+          source = "import java.util.Properties\n" + source
+          marker = re.search(r"(?m)^android\s*\{", source)
           if marker is None:
               raise SystemExit("Could not locate android block in generated Gradle file")
 
@@ -103,11 +103,11 @@ jobs:
                   }
               }
           """
-          source = re.sub(r"(?m)^android\\s*\\{", lambda _: signing, source, count=1)
+          source = re.sub(r"(?m)^android\s*\{", lambda _: signing, source, count=1)
 
           patterns = [
-              r'signingConfig\\s*=\\s*signingConfigs\\.getByName\\("debug"\\)',
-              r'signingConfig\\s*=\\s*signingConfigs\\.debug',
+              r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
+              r'signingConfig\s*=\s*signingConfigs\.debug',
           ]
           for pattern in patterns:
               source, count = re.subn(pattern, 'signingConfig = signingConfigs.getByName("release")', source, count=1)
