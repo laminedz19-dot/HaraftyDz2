@@ -99,7 +99,9 @@ fun ClientApp(vm: ClientViewModel = viewModel()) {
                     onRefresh = vm::loadArtisanDashboard,
                     onBecomeArtisan = vm::becomeArtisan,
                     onPublishService = vm::publishService,
-                    onUpdateRequest = vm::updateArtisanRequestStatus
+                    onUpdateRequest = vm::updateArtisanRequestStatus,
+                    onAddServiceArea = vm::addServiceArea,
+                    onRemoveServiceArea = vm::removeServiceArea
                 )
             }
         }
@@ -376,11 +378,16 @@ private fun ArtisanDashboardScreen(
     onRefresh: () -> Unit,
     onBecomeArtisan: (String, String?) -> Unit,
     onPublishService: (String, String, String, String) -> Unit,
-    onUpdateRequest: (String, String) -> Unit
+    onUpdateRequest: (String, String) -> Unit,
+    onAddServiceArea: (String) -> Unit,
+    onRemoveServiceArea: (String) -> Unit
 ) {
     var bio by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("") }
     var categoryMenuExpanded by remember { mutableStateOf(false) }
+    var areaSearch by remember { mutableStateOf("") }
+    var selectedAreaId by remember { mutableStateOf("") }
+    var areaMenuExpanded by remember { mutableStateOf(false) }
     var serviceTitle by remember { mutableStateOf("") }
     var serviceDescription by remember { mutableStateOf("") }
     var minPrice by remember { mutableStateOf("") }
@@ -435,6 +442,64 @@ private fun ArtisanDashboardScreen(
             } else {
                 Text("ملفك الحرفي نشط", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                 state.artisanProfile.bio?.let { Text(it) }
+
+                Text("مناطق العمل", style = MaterialTheme.typography.titleMedium)
+                Box {
+                    OutlinedTextField(
+                        value = areaSearch,
+                        onValueChange = {
+                            areaSearch = it
+                            selectedAreaId = ""
+                            areaMenuExpanded = true
+                        },
+                        label = { Text("ابحث عن بلدية تغطيها") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    DropdownMenu(
+                        expanded = areaMenuExpanded && areaSearch.isNotBlank() && selectedAreaId.isBlank(),
+                        onDismissRequest = { areaMenuExpanded = false }
+                    ) {
+                        state.communes.filter {
+                            it.name_ar.contains(areaSearch, ignoreCase = true) ||
+                                it.name_fr.contains(areaSearch, ignoreCase = true) ||
+                                it.code.contains(areaSearch)
+                        }.take(15).forEach { commune ->
+                            DropdownMenuItem(
+                                text = { Text("${commune.name_ar} — ${commune.code}") },
+                                onClick = {
+                                    areaSearch = commune.name_ar
+                                    selectedAreaId = commune.id
+                                    areaMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+                Button(
+                    onClick = {
+                        onAddServiceArea(selectedAreaId)
+                        areaSearch = ""
+                        selectedAreaId = ""
+                    },
+                    enabled = selectedAreaId.isNotBlank() && !state.isLoading
+                ) { Text("إضافة البلدية إلى مناطق عملي") }
+                if (state.serviceAreas.isEmpty()) {
+                    Text("لم تحدد مناطق عمل بعد")
+                } else {
+                    state.serviceAreas.forEach { area ->
+                        val communeName = state.communes.firstOrNull { it.id == area.commune_id }?.name_ar ?: "بلدية"
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(communeName)
+                            TextButton(onClick = { onRemoveServiceArea(area.commune_id) }) { Text("إزالة") }
+                        }
+                    }
+                }
+
                 Text("إضافة خدمة جديدة", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(serviceTitle, { serviceTitle = it }, label = { Text("اسم الخدمة") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(serviceDescription, { serviceDescription = it }, label = { Text("وصف الخدمة") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
