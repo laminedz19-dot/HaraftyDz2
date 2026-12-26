@@ -99,7 +99,7 @@ fun ClientApp(vm: ClientViewModel = viewModel()) {
                 ArtisanDashboardScreen(
                     state = state,
                     onBack = { showArtisan = false },
-                    onRefresh = { vm.loadArtisanDashboard(); vm.loadNotifications(); vm.loadConversations() },
+                    onRefresh = { vm.loadArtisanDashboard(); vm.loadNotifications() },
                     onBecomeArtisan = vm::becomeArtisan,
                     onPublishService = vm::publishService,
                     onUpdateRequest = vm::updateArtisanRequestStatus,
@@ -710,6 +710,8 @@ private fun ChatScreen(
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
+            state.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
