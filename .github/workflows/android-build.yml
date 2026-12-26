@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "${SUPABASE_URL:-}" ]]; then
-            echo 'SUPABASE_URL is not configured as a GitHub Actions Variable; debug builds will contain an empty URL.'
+            echo 'SUPABASE_URL is not set; the app uses the configured public project URL fallback.'
           else
             case "$SUPABASE_URL" in
               https://*) echo 'SUPABASE_URL is configured over HTTPS.' ;;
