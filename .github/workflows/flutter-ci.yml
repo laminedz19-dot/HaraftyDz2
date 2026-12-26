@@ -44,62 +44,56 @@ jobs:
 
           python3 - <<'PY'
           import os
+          import re
           from pathlib import Path
 
-          def prop(value):
+          def escape_property(value):
               value = str(value)
-              out = []
-              for i, char in enumerate(value):
-                  if char == "\\\\":
-                      out.append("\\\\\\\\")
+              result = []
+              for index, char in enumerate(value):
+                  if char == "\\":
+                      result.append("\\\\")
                   elif char in ":=#!":
-                      out.append("\\\\" + char)
-                  elif char == " " and i == 0:
-                      out.append("\\\\ ")
+                      result.append("\\" + char)
+                  elif char == " " and index == 0:
+                      result.append("\\ ")
                   else:
-                      out.append(char)
-              return "".join(out)
+                      result.append(char)
+              return "".join(result)
 
-          values = {
+          properties = {
               "storePassword": os.environ["ANDROID_KEYSTORE_PASSWORD"],
               "keyPassword": os.environ["ANDROID_KEY_PASSWORD"],
               "keyAlias": os.environ["ANDROID_KEY_ALIAS"],
               "storeFile": "haraftydz-release.jks",
           }
           Path("android/key.properties").write_text(
-              "".join(f"{key}={prop(value)}\\n" for key, value in values.items()),
+              "\\n".join(f"{key}={escape_property(value)}" for key, value in properties.items()) + "\\n",
               encoding="utf-8",
           )
 
           gradle = Path("android/app/build.gradle.kts")
-          if not gradle.exists():
-              raise SystemExit("Expected generated android/app/build.gradle.kts was not found")
+          if not gradle.is_file():
+              raise SystemExit("Generated Kotlin Gradle file is missing")
 
           source = gradle.read_text(encoding="utf-8")
-          if "signingConfigs" in source and 'create("release")' in source:
-              raise SystemExit("Release signing config already exists; refusing to duplicate it")
+          if 'create("release")' in source:
+              raise SystemExit("Release signing config already exists; refusing duplicate insertion")
 
-          if not source.startswith("import java.util.Properties"):
-              source = "import java.util.Properties\\n\\n" + source
+          source = "import java.util.Properties\\n" + source
+          marker = re.search(r"(?m)^android\\s*\\{", source)
+          if marker is None:
+              raise SystemExit("Could not locate android block in generated Gradle file")
 
-          plugin_end = source.find("\\n}", source.find("plugins"))
-          if plugin_end < 0:
-              raise SystemExit("Could not locate the generated Gradle plugins block")
-          plugin_end += 2
-          signing_properties = """
-
+          loader = '''
           val keystoreProperties = Properties().apply {
               load(rootProject.file("key.properties").inputStream())
           }
-          """
-          source = source[:plugin_end] + signing_properties + source[plugin_end:]
 
-          android_start = source.find("android {")
-          if android_start < 0:
-              raise SystemExit("Could not locate android block in generated Gradle file")
-          source = source[:android_start] + source[android_start:].replace(
-              "android {",
-              """android {
+          '''
+          source = source[:marker.start()] + loader + source[marker.start():]
+
+          signing = """android {
               signingConfigs {
                   create("release") {
                       keyAlias = keystoreProperties["keyAlias"] as String
@@ -108,19 +102,22 @@ jobs:
                       storePassword = keystoreProperties["storePassword"] as String
                   }
               }
-          """,
-              1,
-          )
+          """
+          source = re.sub(r"(?m)^android\\s*\\{", lambda _: signing, source, count=1)
 
-          debug_signing = 'signingConfig = signingConfigs.getByName("debug")'
-          if debug_signing not in source:
-              raise SystemExit("Could not find Flutter's default release debug-signing line")
-          source = source.replace(
-              debug_signing,
-              'signingConfig = signingConfigs.getByName("release")',
-              1,
-          )
+          patterns = [
+              r'signingConfig\\s*=\\s*signingConfigs\\.getByName\\("debug"\\)',
+              r'signingConfig\\s*=\\s*signingConfigs\\.debug',
+          ]
+          for pattern in patterns:
+              source, count = re.subn(pattern, 'signingConfig = signingConfigs.getByName("release")', source, count=1)
+              if count:
+                  break
+          else:
+              raise SystemExit("Could not find the generated release signing assignment")
+
           gradle.write_text(source, encoding="utf-8")
+          print("Android release signing configuration prepared.")
           PY
       - name: Analyze
         run: flutter analyze --no-fatal-infos
