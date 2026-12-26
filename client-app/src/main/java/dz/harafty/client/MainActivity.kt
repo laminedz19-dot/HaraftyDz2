@@ -298,7 +298,7 @@ private fun ClientServicesScreen(
             item {
                 if (state.isGuest) Text("أنت تتصفح كزائر — سجّل الدخول لطلب الخدمة", color = MaterialTheme.colorScheme.primary)
                 Text("الخدمات المنشورة", style = MaterialTheme.typography.titleLarge)
-                OutlinedButton(onClick = onRefresh, enabled = !state.isLoading, modifier = Modifier.padding(top = 8.dp)) { Text("تحديث الخدمات") }
+                OutlinedButton(onClick = { onRefresh(); onLoadConversations() }, enabled = !state.isLoading, modifier = Modifier.padding(top = 8.dp)) { Text("تحديث الخدمات") }
             }
             state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             state.notice?.let { item { Text(it, color = MaterialTheme.colorScheme.primary) } }
@@ -500,7 +500,7 @@ private fun ArtisanDashboardScreen(
             TopAppBar(
                 title = { Text("فضاء الحرفي") },
                 navigationIcon = { TextButton(onClick = onBack) { Text("رجوع") } },
-                actions = { TextButton(onClick = onRefresh) { Text("تحديث") } }
+                actions = { TextButton(onClick = { onRefresh(); onLoadConversations() }) { Text("تحديث") } }
             )
         }
     ) { padding ->
