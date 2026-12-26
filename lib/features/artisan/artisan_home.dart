@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_text.dart';
 import 'artisan_profile_screen.dart';
+import 'artisan_services_screen.dart';
 
 class ArtisanHome extends StatefulWidget {
   const ArtisanHome({super.key, required this.onLocaleChanged});
@@ -53,6 +54,18 @@ class _ArtisanHomeState extends State<ArtisanHome> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const ArtisanProfileScreen()),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.design_services_outlined),
+              title: Text(fr ? 'Gérer mes services' : 'إدارة خدماتي'),
+              subtitle: Text(fr ? 'Prestations, descriptions et tarifs' : 'أضف خدماتك ووصفها وأسعارها'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ArtisanServicesScreen()),
               ),
             ),
           ),
