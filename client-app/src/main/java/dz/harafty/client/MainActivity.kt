@@ -299,6 +299,21 @@ private fun ClientServicesScreen(
                     }
                 }
             }
+            if (!state.isGuest) {
+                item { Text("طلباتي", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp)) }
+                if (state.customerRequests.isEmpty()) {
+                    item { Text("لم ترسل أي طلب خدمة بعد") }
+                }
+                items(state.customerRequests, key = { it.id }) { request ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text(request.description, style = MaterialTheme.typography.titleMedium)
+                            Text("الحالة: ${request.status}")
+                            Text("رقم الطلب: ${request.id.take(8)}…", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
         }
     }
 
