@@ -293,7 +293,7 @@ private fun ClientServicesScreen(
                                 },
                                 enabled = !state.isGuest
                             ) {
-                                Text("طلب الخدمة")
+                                Text(if (state.isGuest) "سجّل الدخول للطلب" else "طلب الخدمة")
                             }
                         }
                     }
