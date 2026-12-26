@@ -61,3 +61,15 @@ drop policy if exists "admin audit only" on public.admin_audit_logs;
 create policy "admin audit only" on public.admin_audit_logs
 for select
 using (public.has_role((select auth.uid()), 'admin'::public.app_role));
+
+drop policy if exists "admin verification update" on public.artisan_verification_requests;
+create policy "admin verification update" on public.artisan_verification_requests
+for update
+using (public.has_role((select auth.uid()), 'admin'::public.app_role))
+with check (public.has_role((select auth.uid()), 'admin'::public.app_role));
+
+drop policy if exists "admin report update" on public.reports;
+create policy "admin report update" on public.reports
+for update
+using (public.has_role((select auth.uid()), 'admin'::public.app_role))
+with check (public.has_role((select auth.uid()), 'admin'::public.app_role));
