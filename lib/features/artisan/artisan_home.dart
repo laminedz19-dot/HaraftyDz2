@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_text.dart';
 import 'artisan_profile_screen.dart';
 import 'artisan_services_screen.dart';
+import 'artisan_portfolio_screen.dart';
 
 class ArtisanHome extends StatefulWidget {
   const ArtisanHome({super.key, required this.onLocaleChanged});
@@ -66,6 +67,18 @@ class _ArtisanHomeState extends State<ArtisanHome> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const ArtisanServicesScreen()),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(fr ? 'Mon portfolio' : 'معرض أعمالي'),
+              subtitle: Text(fr ? 'Photos et vidéos de vos réalisations' : 'إضافة صور وفيديوهات لأعمالك'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ArtisanPortfolioScreen()),
               ),
             ),
           ),
