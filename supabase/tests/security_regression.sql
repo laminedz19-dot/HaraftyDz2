@@ -177,6 +177,14 @@ begin
   ) then
     raise exception 'a service request must have at most one conversation';
   end if;
+
+  if not exists (
+    select 1 from pg_trigger
+    where tgname = 'notify_conversation_members_on_new_message'
+      and not tgisinternal
+  ) then
+    raise exception 'new message notification trigger is missing';
+  end if;
 end
 $$;
 
