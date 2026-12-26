@@ -140,6 +140,7 @@ data class ClientUiState(
     val isRegisterMode: Boolean = false,
     val isAuthenticated: Boolean = false,
     val isGuest: Boolean = false,
+    val isDesignatedSupervisor: Boolean = false,
     val isLoading: Boolean = false,
     val needsProfile: Boolean = false,
     val services: List<ServiceRow> = emptyList(),
@@ -162,7 +163,10 @@ class ClientViewModel : ViewModel() {
 
     init {
         if (client.auth.currentSessionOrNull() != null) {
-            _state.value = _state.value.copy(isAuthenticated = true)
+            _state.value = _state.value.copy(
+                isAuthenticated = true,
+                isDesignatedSupervisor = isDesignatedSupervisorAccount()
+            )
             loadProfile()
             loadServices()
             loadCustomerRequests()
@@ -192,7 +196,7 @@ class ClientViewModel : ViewModel() {
                     password = s.password
                 }
             }.onSuccess {
-                _state.value = _state.value.copy(isAuthenticated = true, isGuest = false, isLoading = false, error = null)
+                _state.value = _state.value.copy(isAuthenticated = true, isGuest = false, isDesignatedSupervisor = isDesignatedSupervisorAccount(), isLoading = false, error = null)
                 loadProfile()
                 loadServices()
                 loadCustomerRequests()
@@ -228,6 +232,7 @@ class ClientViewModel : ViewModel() {
                     _state.value = _state.value.copy(
                         isAuthenticated = true,
                         isGuest = false,
+                        isDesignatedSupervisor = isDesignatedSupervisorAccount(),
                         isRegisterMode = false,
                         needsProfile = false,
                         isLoading = false,
@@ -524,6 +529,9 @@ class ClientViewModel : ViewModel() {
             _state.value = ClientUiState()
         }
     }
+
+    private fun isDesignatedSupervisorAccount(): Boolean =
+        client.auth.currentUserOrNull()?.email.equals("laminedz.19@gmail.com", ignoreCase = true)
 
     private fun busy(v: Boolean) { _state.value = _state.value.copy(isLoading = v, error = null, notice = null) }
     private fun showError(message: String) { _state.value = _state.value.copy(error = message, notice = null) }
