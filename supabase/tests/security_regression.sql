@@ -1,0 +1,75 @@
+-- Run with: supabase test db
+-- These assertions guard the critical client-facing authorization boundaries.
+
+do $$
+declare
+  unsecured_tables integer;
+begin
+  if has_function_privilege('anon', 'public.has_role(uuid, public.app_role)', 'EXECUTE') then
+    raise exception 'anon must not execute public.has_role';
+  end if;
+
+  if not has_function_privilege('authenticated', 'public.has_role(uuid, public.app_role)', 'EXECUTE') then
+    raise exception 'authenticated must be able to evaluate its own role';
+  end if;
+
+  if has_function_privilege('anon', 'private.has_role(uuid, public.app_role)', 'EXECUTE') then
+    raise exception 'anon must not execute private.has_role';
+  end if;
+
+  if has_table_privilege('anon', 'public.user_roles', 'SELECT') then
+    raise exception 'anon must not read user_roles';
+  end if;
+
+  if has_table_privilege('authenticated', 'public.user_roles', 'INSERT,UPDATE,DELETE,TRUNCATE') then
+    raise exception 'mobile clients must not write user_roles';
+  end if;
+
+  if has_column_privilege('authenticated', 'public.profiles', 'is_active', 'UPDATE') then
+    raise exception 'users must not change their own active status';
+  end if;
+
+  if has_column_privilege('authenticated', 'public.artisan_profiles', 'verified_at', 'UPDATE') then
+    raise exception 'artisans must not self-verify';
+  end if;
+
+  if has_column_privilege('authenticated', 'public.service_requests', 'status', 'INSERT') then
+    raise exception 'customers must not forge the initial request status';
+  end if;
+
+  if not has_column_privilege('authenticated', 'public.service_requests', 'status', 'UPDATE') then
+    raise exception 'authenticated participants/admins need status update column access';
+  end if;
+
+  if has_table_privilege('anon', 'public.service_areas', 'INSERT,UPDATE,DELETE') then
+    raise exception 'anon must not write artisan service areas';
+  end if;
+
+  select count(*) into unsecured_tables
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public'
+    and c.relkind = 'r'
+    and not c.relrowsecurity;
+
+  if unsecured_tables <> 0 then
+    raise exception 'all public tables must have RLS enabled; found % unsecured tables', unsecured_tables;
+  end if;
+
+  if not exists (
+    select 1 from pg_indexes
+    where schemaname = 'public'
+      and indexname = 'user_roles_single_admin_idx'
+  ) then
+    raise exception 'single-admin uniqueness constraint is missing';
+  end if;
+
+  if not exists (
+    select 1 from pg_trigger
+    where tgname = 'enforce_designated_admin_identity'
+      and not tgisinternal
+  ) then
+    raise exception 'designated admin identity trigger is missing';
+  end if;
+end
+$$;
