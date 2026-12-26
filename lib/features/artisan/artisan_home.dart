@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_text.dart';
+import 'artisan_profile_screen.dart';
 
 class ArtisanHome extends StatefulWidget {
   const ArtisanHome({super.key, required this.onLocaleChanged});
@@ -43,6 +44,18 @@ class _ArtisanHomeState extends State<ArtisanHome> {
           const SizedBox(height: 8),
           Text(fr ? 'Votre profil sera visible lorsque votre abonnement sera actif.'
             : 'سيظهر ملفك في دليل الحرفيين عند تفعيل اشتراكك.'),
+          const SizedBox(height: 16),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.badge_outlined),
+              title: Text(fr ? 'Modifier mon profil' : 'تعديل ملفي المهني'),
+              subtitle: Text(fr ? 'Nom, métier, expérience et localisation' : 'الاسم والحرفة والخبرة ومكان النشاط'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ArtisanProfileScreen()),
+              ),
+            ),
+          ),
           const SizedBox(height: 20),
           Text(fr ? 'Abonnements disponibles' : 'خطط الاشتراك', style: Theme.of(context).textTheme.titleLarge),
           FutureBuilder<List<Map<String, dynamic>>>(
