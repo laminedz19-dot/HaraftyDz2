@@ -148,7 +148,9 @@ begin
     raise exception 'anon must not read or send messages';
   end if;
 
-  if not has_table_privilege('authenticated', 'public.messages', 'INSERT') then
+  if not has_column_privilege('authenticated', 'public.messages', 'conversation_id', 'INSERT')
+     or not has_column_privilege('authenticated', 'public.messages', 'sender_id', 'INSERT')
+     or not has_column_privilege('authenticated', 'public.messages', 'body', 'INSERT') then
     raise exception 'authenticated conversation members must be able to send messages';
   end if;
 
