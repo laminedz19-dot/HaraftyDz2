@@ -73,3 +73,39 @@ create policy "admin report update" on public.reports
 for update
 using (public.has_role((select auth.uid()), 'admin'::public.app_role))
 with check (public.has_role((select auth.uid()), 'admin'::public.app_role));
+
+
+-- Remove moderator access from every remaining administrative/read policy.
+drop policy if exists "platform settings admin read" on public.platform_settings;
+create policy "platform settings admin read" on public.platform_settings
+for select
+using (public.has_role((select auth.uid()), 'admin'::public.app_role));
+
+drop policy if exists "artisan verification own read" on public.artisan_verification_requests;
+create policy "artisan verification own read" on public.artisan_verification_requests
+for select
+using (
+  artisan_id = (select auth.uid())
+  or public.has_role((select auth.uid()), 'admin'::public.app_role)
+);
+
+drop policy if exists "reports own or admin read" on public.reports;
+create policy "reports own or admin read" on public.reports
+for select
+using (
+  reporter_id = (select auth.uid())
+  or public.has_role((select auth.uid()), 'admin'::public.app_role)
+);
+
+drop policy if exists "request history participants read" on public.request_status_history;
+create policy "request history participants read" on public.request_status_history
+for select
+using (
+  exists (
+    select 1
+    from public.service_requests r
+    where r.id = request_status_history.request_id
+      and (r.customer_id = (select auth.uid()) or r.artisan_id = (select auth.uid()))
+  )
+  or public.has_role((select auth.uid()), 'admin'::public.app_role)
+);
