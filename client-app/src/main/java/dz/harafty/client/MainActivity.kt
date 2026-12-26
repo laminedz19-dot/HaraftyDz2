@@ -127,7 +127,7 @@ fun ClientApp(vm: ClientViewModel = viewModel()) {
             } else {
                 ClientServicesScreen(
                     state = state,
-                    onRefresh = { vm.loadServices(); vm.loadCustomerRequests() },
+                    onRefresh = { vm.loadServices(); vm.loadCustomerRequests(); vm.loadNotifications() },
                     onLogout = vm::signOut,
                     onName = vm::updateDisplayName,
                     onPhone = vm::updatePhone,
