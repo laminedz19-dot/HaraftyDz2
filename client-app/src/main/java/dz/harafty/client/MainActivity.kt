@@ -124,7 +124,7 @@ fun ClientApp(vm: ClientViewModel = viewModel()) {
             } else {
                 ClientServicesScreen(
                     state = state,
-                    onRefresh = vm::loadServices,
+                    onRefresh = { vm.loadServices(); vm.loadCustomerRequests() },
                     onLogout = vm::signOut,
                     onName = vm::updateDisplayName,
                     onPhone = vm::updatePhone,
@@ -308,7 +308,7 @@ private fun ClientServicesScreen(
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp)) {
                             Text(request.description, style = MaterialTheme.typography.titleMedium)
-                            Text("الحالة: ${request.status}")
+                            Text("الحالة: ${requestStatusLabel(request.status)}")
                             Text("رقم الطلب: ${request.id.take(8)}…", style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -546,7 +546,7 @@ private fun ArtisanDashboardScreen(
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
                             Text(request.description)
-                            Text("الحالة: ${request.status}")
+                            Text("الحالة: ${requestStatusLabel(request.status)}")
                             if (request.status == "pending") {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = { onUpdateRequest(request.id, "accepted") }) { Text("قبول") }
@@ -590,6 +590,16 @@ private fun ProfileScreen(
             Button(onClick = onSave, enabled = !state.isLoading, modifier = Modifier.fillMaxWidth().padding(top = 20.dp)) { Text("حفظ التغييرات") }
         }
     }
+}
+
+private fun requestStatusLabel(status: String): String = when (status) {
+    "pending" -> "قيد الانتظار"
+    "accepted" -> "مقبول"
+    "in_progress" -> "قيد التنفيذ"
+    "completed" -> "مكتمل"
+    "rejected" -> "مرفوض"
+    "cancelled" -> "ملغي"
+    else -> status
 }
 
 private fun formatPrice(min: Double?, max: Double?): String = when {
