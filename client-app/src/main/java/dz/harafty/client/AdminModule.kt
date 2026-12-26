@@ -39,7 +39,7 @@ fun AdminModule(onBack: () -> Unit, vm: AdminViewModel = viewModel()) {
 }
 
 @Composable
-fun AdminLogin(state: AdminUiState, onEmail: (String) -> Unit, onPassword: (String) -> Unit, onLogin: () -> Unit) {
+fun AdminLogin(state: AdminUiState, onEmail: (String) -> Unit, onPassword: (String) -> Unit, onLogin: () -> Unit, onBack: () -> Unit) {
     Scaffold(topBar = { TopAppBar(title = { Text("دخول الإشراف") }, navigationIcon = { TextButton(onClick = onBack) { Text("رجوع") } }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text("دخول الإدارة", style = MaterialTheme.typography.headlineMedium)
@@ -53,7 +53,7 @@ fun AdminLogin(state: AdminUiState, onEmail: (String) -> Unit, onPassword: (Stri
 }
 
 @Composable
-fun AdminDashboard(state: AdminUiState, vm: AdminViewModel) {
+fun AdminDashboard(state: AdminUiState, vm: AdminViewModel, onBack: () -> Unit) {
     Scaffold(topBar = { TopAppBar(title = { Text("لوحة الإدارة") }, actions = { TextButton(onClick = { vm.signOut(); onBack() }) { Text("خروج") } }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             TabRow(selectedTabIndex = state.tab) { Tab(selected = state.tab == 0, onClick = { vm.selectTab(0) }, text = { Text("الخدمات (${state.services.size})") }); Tab(selected = state.tab == 1, onClick = { vm.selectTab(1) }, text = { Text("الطلبات (${state.requests.size})") }); Tab(selected = state.tab == 2, onClick = { vm.selectTab(2) }, text = { Text("الإحصائيات") }) }
