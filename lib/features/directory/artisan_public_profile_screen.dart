@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:video_player/video_player.dart';
 import '../../core/app_text.dart';
 
 class ArtisanPublicProfileScreen extends StatefulWidget {
@@ -160,10 +161,7 @@ class _ArtisanPublicProfileScreenState extends State<ArtisanPublicProfileScreen>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(child: video
-                          ? Container(
-                              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                              child: const Center(child: Icon(Icons.play_circle_outline, size: 54)),
-                            )
+                          ? PortfolioVideoPlayer(url: url)
                           : Image.network(url, fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) => const Center(
                                 child: Icon(Icons.broken_image_outlined, size: 38))),
@@ -189,4 +187,77 @@ class _PublicProfileData {
   const _PublicProfileData(this.services, this.portfolio);
   final List<Map<String, dynamic>> services;
   final List<Map<String, dynamic>> portfolio;
+}
+
+
+class PortfolioVideoPlayer extends StatefulWidget {
+  const PortfolioVideoPlayer({super.key, required this.url});
+  final String url;
+
+  @override
+  State<PortfolioVideoPlayer> createState() => _PortfolioVideoPlayerState();
+}
+
+class _PortfolioVideoPlayerState extends State<PortfolioVideoPlayer> {
+  late final VideoPlayerController _controller;
+  late final Future<void> _initialization;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    _initialization = _controller.initialize();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: _initialization,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return const Center(child: Icon(Icons.broken_video_outlined, size: 38));
+        }
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            AspectRatio(
+              aspectRatio: _controller.value.aspectRatio,
+              child: VideoPlayer(_controller),
+            ),
+            IconButton.filled(
+              onPressed: () {
+                setState(() {
+                  if (_controller.value.isPlaying) {
+                    _controller.pause();
+                  } else {
+                    _controller.play();
+                  }
+                });
+              },
+              icon: Icon(_controller.value.isPlaying ? Icons.pause : Icons.play_arrow),
+            ),
+            Positioned(
+              left: 4,
+              right: 4,
+              bottom: 2,
+              child: VideoProgressIndicator(
+                _controller,
+                allowScrubbing: true,
+                padding: const EdgeInsets.symmetric(vertical: 4),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
