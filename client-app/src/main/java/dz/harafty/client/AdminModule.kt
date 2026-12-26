@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
-fun AdminModule(onBack: () -> Unit, onAdminSignOut: () -> Unit, vm: AdminViewModel = viewModel()) {
+fun AdminModule(onBack: () -> Unit, onAdminSignOut: () -> Unit, onSessionSync: () -> Unit, vm: AdminViewModel = viewModel()) {
     val state by vm.state.collectAsState()
     if (state.isAuthenticated) AdminDashboard(state, vm, onBack, onAdminSignOut)
     else AdminLogin(state, vm::updateEmail, vm::updatePassword, vm::signIn, onBack)
