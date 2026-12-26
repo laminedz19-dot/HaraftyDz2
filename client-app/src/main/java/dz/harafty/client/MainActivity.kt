@@ -135,7 +135,8 @@ fun ClientApp(vm: ClientViewModel = viewModel()) {
                     onAdmin = { showAdmin = true },
                     onArtisan = { showArtisan = true },
                     onRequestService = vm::createServiceRequest,
-                    onLoadCommunes = vm::loadCommunes
+                    onLoadCommunes = vm::loadCommunes,
+                    onMarkNotificationRead = vm::markNotificationRead
                 )
             }
         }
@@ -231,7 +232,8 @@ private fun ClientServicesScreen(
     onAdmin: () -> Unit,
     onArtisan: () -> Unit,
     onRequestService: (String, String, String?) -> Unit,
-    onLoadCommunes: () -> Unit
+    onLoadCommunes: () -> Unit,
+    onMarkNotificationRead: (String) -> Unit
 ) {
     var profileOpen by remember { mutableStateOf(false) }
     var selectedService by remember { mutableStateOf<ServiceRow?>(null) }
@@ -272,6 +274,24 @@ private fun ClientServicesScreen(
             }
             state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             state.notice?.let { item { Text(it, color = MaterialTheme.colorScheme.primary) } }
+            if (!state.isGuest && state.notifications.isNotEmpty()) {
+                item { Text("الإشعارات", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp)) }
+                items(state.notifications, key = { it.id }) { notification ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text(notification.title, style = MaterialTheme.typography.titleMedium)
+                            Text(notification.body)
+                            if (notification.read_at == null) {
+                                TextButton(onClick = { onMarkNotificationRead(notification.id) }) {
+                                    Text("تمييز كمقروء")
+                                }
+                            } else {
+                                Text("مقروء", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
             if (state.isLoading && state.services.isEmpty()) item { CircularProgressIndicator(modifier = Modifier.padding(24.dp)) }
             if (!state.isLoading && state.services.isEmpty()) item { Text("لا توجد خدمات منشورة حاليًا") }
             items(state.services, key = { it.id }) { service ->
