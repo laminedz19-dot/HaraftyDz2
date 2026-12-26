@@ -123,5 +123,17 @@ begin
   ) then
     raise exception 'designated admin identity trigger is missing';
   end if;
+
+  if exists (
+    select 1
+    from pg_policies
+    where schemaname = 'public'
+      and (
+        coalesce(qual, '') ilike '%moderator%'
+        or coalesce(with_check, '') ilike '%moderator%'
+      )
+  ) then
+    raise exception 'moderator role must not grant administrative policy access';
+  end if;
 end
 $$;
