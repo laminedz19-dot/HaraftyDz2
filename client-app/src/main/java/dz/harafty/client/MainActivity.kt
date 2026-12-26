@@ -129,7 +129,8 @@ fun ClientApp(vm: ClientViewModel = viewModel()) {
                     onSave = vm::saveProfile,
                     onAdmin = { showAdmin = true },
                     onArtisan = { showArtisan = true },
-                    onRequestService = vm::createServiceRequest
+                    onRequestService = vm::createServiceRequest,
+                    onLoadCommunes = vm::loadCommunes
                 )
             }
         }
@@ -224,11 +225,14 @@ private fun ClientServicesScreen(
     onSave: () -> Unit,
     onAdmin: () -> Unit,
     onArtisan: () -> Unit,
-    onRequestService: (String, String) -> Unit
+    onRequestService: (String, String, String?) -> Unit,
+    onLoadCommunes: () -> Unit
 ) {
     var profileOpen by remember { mutableStateOf(false) }
     var selectedService by remember { mutableStateOf<ServiceRow?>(null) }
     var requestDescription by remember { mutableStateOf("") }
+    var communeSearch by remember { mutableStateOf("") }
+    var selectedCommuneId by remember { mutableStateOf("") }
 
     if (profileOpen) {
         ProfileScreen(state, onName, onPhone, onSave, { profileOpen = false }, onLogout)
@@ -277,7 +281,16 @@ private fun ClientServicesScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(formatPrice(service.price_min, service.price_max))
-                            Button(onClick = { selectedService = service; requestDescription = "" }, enabled = !state.isGuest) {
+                            Button(
+                                onClick = {
+                                    selectedService = service
+                                    requestDescription = ""
+                                    communeSearch = ""
+                                    selectedCommuneId = ""
+                                    onLoadCommunes()
+                                },
+                                enabled = !state.isGuest
+                            ) {
                                 Text("طلب الخدمة")
                             }
                         }
@@ -292,18 +305,60 @@ private fun ClientServicesScreen(
             onDismissRequest = { selectedService = null },
             title = { Text("طلب الخدمة: ${service.title}") },
             text = {
-                OutlinedTextField(
-                    value = requestDescription,
-                    onValueChange = { requestDescription = it },
-                    label = { Text("اشرح ما تحتاجه") },
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = requestDescription,
+                        onValueChange = { requestDescription = it },
+                        label = { Text("اشرح ما تحتاجه") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Box {
+                        OutlinedTextField(
+                            value = communeSearch,
+                            onValueChange = {
+                                communeSearch = it
+                                selectedCommuneId = ""
+                            },
+                            label = { Text("ابحث عن بلديتك (اختياري)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        DropdownMenu(
+                            expanded = communeSearch.isNotBlank() && selectedCommuneId.isBlank(),
+                            onDismissRequest = { communeSearch = "" }
+                        ) {
+                            val matches = state.communes.filter {
+                                it.name_ar.contains(communeSearch, ignoreCase = true) ||
+                                    it.name_fr.contains(communeSearch, ignoreCase = true) ||
+                                    it.code.contains(communeSearch)
+                            }.take(15)
+                            matches.forEach { commune ->
+                                DropdownMenuItem(
+                                    text = { Text("${commune.name_ar} — ${commune.code}") },
+                                    onClick = {
+                                        communeSearch = commune.name_ar
+                                        selectedCommuneId = commune.id
+                                    }
+                                )
+                            }
+                            if (matches.isEmpty() && state.communes.isNotEmpty()) {
+                                DropdownMenuItem(text = { Text("لا توجد نتائج") }, onClick = { communeSearch = "" })
+                            }
+                        }
+                    }
+                    if (selectedCommuneId.isNotBlank()) {
+                        Text("البلدية المحددة: $communeSearch", color = MaterialTheme.colorScheme.primary)
+                    }
+                    if (state.communes.isEmpty()) {
+                        Text("يمكنك إرسال الطلب دون تحديد البلدية", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        onRequestService(service.artisan_id, requestDescription)
+                        onRequestService(service.artisan_id, requestDescription, selectedCommuneId.ifBlank { null })
                         selectedService = null
                     },
                     enabled = requestDescription.isNotBlank()
