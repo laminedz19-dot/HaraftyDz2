@@ -93,19 +93,23 @@ fun ClientApp(vm: ClientViewModel = viewModel()) {
         return
     }
     if (showArtisan) {
-        LaunchedEffect(Unit) { vm.loadArtisanDashboard(); vm.loadNotifications() }
+        LaunchedEffect(Unit) { vm.loadArtisanDashboard(); vm.loadNotifications(); vm.loadConversations() }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             MaterialTheme {
                 ArtisanDashboardScreen(
                     state = state,
                     onBack = { showArtisan = false },
-                    onRefresh = { vm.loadArtisanDashboard(); vm.loadNotifications() },
+                    onRefresh = { vm.loadArtisanDashboard(); vm.loadNotifications(); vm.loadConversations() },
                     onBecomeArtisan = vm::becomeArtisan,
                     onPublishService = vm::publishService,
                     onUpdateRequest = vm::updateArtisanRequestStatus,
                     onAddServiceArea = vm::addServiceArea,
                     onRemoveServiceArea = vm::removeServiceArea,
-                    onMarkNotificationRead = vm::markNotificationRead
+                    onMarkNotificationRead = vm::markNotificationRead,
+                    onLoadConversations = vm::loadConversations,
+                    onLoadMessages = vm::loadMessages,
+                    onSendMessage = vm::sendMessage,
+                    onMarkMessageRead = vm::markMessageRead
                 )
             }
         }
@@ -137,7 +141,11 @@ fun ClientApp(vm: ClientViewModel = viewModel()) {
                     onArtisan = { showArtisan = true },
                     onRequestService = vm::createServiceRequest,
                     onLoadCommunes = vm::loadCommunes,
-                    onMarkNotificationRead = vm::markNotificationRead
+                    onMarkNotificationRead = vm::markNotificationRead,
+                    onLoadConversations = vm::loadConversations,
+                    onLoadMessages = vm::loadMessages,
+                    onSendMessage = vm::sendMessage,
+                    onMarkMessageRead = vm::markMessageRead
                 )
             }
         }
@@ -234,13 +242,30 @@ private fun ClientServicesScreen(
     onArtisan: () -> Unit,
     onRequestService: (String, String, String?) -> Unit,
     onLoadCommunes: () -> Unit,
-    onMarkNotificationRead: (String) -> Unit
+    onMarkNotificationRead: (String) -> Unit,
+    onLoadConversations: () -> Unit,
+    onLoadMessages: (String) -> Unit,
+    onSendMessage: (String, String) -> Unit,
+    onMarkMessageRead: (String) -> Unit
 ) {
+    var activeConversationId by remember { mutableStateOf<String?>(null) }
     var profileOpen by remember { mutableStateOf(false) }
     var selectedService by remember { mutableStateOf<ServiceRow?>(null) }
     var requestDescription by remember { mutableStateOf("") }
     var communeSearch by remember { mutableStateOf("") }
     var selectedCommuneId by remember { mutableStateOf("") }
+
+    if (activeConversationId != null) {
+        ChatScreen(
+            state = state,
+            conversationId = activeConversationId!!,
+            onBack = { activeConversationId = null },
+            onRefresh = { onLoadMessages(activeConversationId!!) },
+            onSend = onSendMessage,
+            onMarkRead = onMarkMessageRead
+        )
+        return
+    }
 
     if (profileOpen) {
         ProfileScreen(state, onName, onPhone, onSave, { profileOpen = false }, onLogout)
@@ -277,6 +302,24 @@ private fun ClientServicesScreen(
             }
             state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             state.notice?.let { item { Text(it, color = MaterialTheme.colorScheme.primary) } }
+            if (!state.isGuest && state.conversations.isNotEmpty()) {
+                item { Text("محادثاتي", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp)) }
+                items(state.conversations, key = { it.id }) { conversation ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("محادثة الطلب ${conversation.request_id?.take(8) ?: "—"}")
+                            TextButton(onClick = {
+                                activeConversationId = conversation.id
+                                onLoadMessages(conversation.id)
+                            }) { Text("فتح") }
+                        }
+                    }
+                }
+            }
             if (!state.isGuest && state.notifications.isNotEmpty()) {
                 item { Text("الإشعارات", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp)) }
                 items(state.notifications, key = { it.id }) { notification ->
