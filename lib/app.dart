@@ -44,17 +44,17 @@ class _ConfigurationScreen extends StatelessWidget {
     child: Scaffold(
       body: Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: 480),
+            constraints: const BoxConstraints(maxWidth: 480),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.handyman_outlined, size: 64),
-                SizedBox(height: 16),
-                Text('حرفتي DZ', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
-                SizedBox(height: 12),
-                Text(
+                const Icon(Icons.handyman_outlined, size: 64),
+                const SizedBox(height: 16),
+                const Text('حرفتي DZ', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                const Text(
                   'لإعداد التطبيق، مرّر SUPABASE_URL وSUPABASE_PUBLISHABLE_KEY عند تشغيل Flutter. لا تضع مفتاح service_role داخل التطبيق.',
                   textAlign: TextAlign.center,
                 ),
