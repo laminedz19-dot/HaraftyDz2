@@ -43,7 +43,7 @@ fun AdminLogin(state: AdminUiState, onEmail: (String) -> Unit, onPassword: (Stri
     Scaffold(topBar = { TopAppBar(title = { Text("دخول الإشراف") }, navigationIcon = { TextButton(onClick = onBack) { Text("رجوع") } }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text("دخول الإدارة", style = MaterialTheme.typography.headlineMedium)
-            Text("للحسابات التي تحمل دور admin أو moderator فقط")
+            Text("مخصص لحساب الإشراف المعتمد فقط")
             OutlinedTextField(state.email, onEmail, label = { Text("البريد الإداري") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 24.dp))
             OutlinedTextField(state.password, onPassword, label = { Text("كلمة المرور") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
