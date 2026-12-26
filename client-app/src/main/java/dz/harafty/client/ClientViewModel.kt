@@ -47,10 +47,21 @@ data class CategoryRow(
 )
 
 @Serializable
+data class CommuneRow(
+    val id: String,
+    val code: String,
+    val wilaya_id: String,
+    val name_ar: String,
+    val name_fr: String,
+    val is_active: Boolean = true
+)
+
+@Serializable
 data class NewServiceRequestRow(
     val customer_id: String,
     val artisan_id: String,
-    val description: String
+    val description: String,
+    val commune_id: String? = null
 )
 
 @Serializable
@@ -105,6 +116,7 @@ data class ClientUiState(
     val isLoading: Boolean = false,
     val needsProfile: Boolean = false,
     val services: List<ServiceRow> = emptyList(),
+    val communes: List<CommuneRow> = emptyList(),
     val artisanProfile: ArtisanProfileRow? = null,
     val categories: List<CategoryRow> = emptyList(),
     val artisanServices: List<ServiceRow> = emptyList(),
@@ -265,7 +277,20 @@ class ClientViewModel : ViewModel() {
         }
     }
 
-    fun createServiceRequest(artisanId: String, description: String) {
+    fun loadCommunes() {
+        if (_state.value.communes.isNotEmpty()) return
+        viewModelScope.launch {
+            runCatching {
+                client.from("communes").select {
+                    filter { eq("is_active", true) }
+                }.decodeList<CommuneRow>()
+            }.onSuccess {
+                _state.value = _state.value.copy(communes = it)
+            }.onFailure { fail(it, "تعذر تحميل قائمة البلديات") }
+        }
+    }
+
+    fun createServiceRequest(artisanId: String, description: String, communeId: String?) {
         val userId = client.auth.currentUserOrNull()?.id
             ?: return showError("يجب تسجيل الدخول لطلب الخدمة")
         if (description.isBlank()) return showError("اكتب وصفًا مختصرًا لما تحتاجه")
@@ -273,7 +298,7 @@ class ClientViewModel : ViewModel() {
             busy(true)
             runCatching {
                 client.from("service_requests").insert(
-                    NewServiceRequestRow(userId, artisanId, description.trim())
+                    NewServiceRequestRow(userId, artisanId, description.trim(), communeId)
                 )
             }.onSuccess {
                 _state.value = _state.value.copy(
