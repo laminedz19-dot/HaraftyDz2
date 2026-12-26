@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -316,11 +319,13 @@ private fun ArtisanDashboardScreen(
     state: ClientUiState,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
-    onBecomeArtisan: (String) -> Unit,
+    onBecomeArtisan: (String, String?) -> Unit,
     onPublishService: (String, String, String, String) -> Unit,
     onUpdateRequest: (String, String) -> Unit
 ) {
     var bio by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("") }
+    var categoryMenuExpanded by remember { mutableStateOf(false) }
     var serviceTitle by remember { mutableStateOf("") }
     var serviceDescription by remember { mutableStateOf("") }
     var minPrice by remember { mutableStateOf("") }
@@ -343,6 +348,25 @@ private fun ArtisanDashboardScreen(
             state.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             if (state.artisanProfile == null) {
                 Text("أنشئ ملفك الحرفي لعرض خدماتك واستقبال طلبات الزبائن", style = MaterialTheme.typography.titleMedium)
+                Box {
+                    OutlinedButton(onClick = { categoryMenuExpanded = true }) {
+                        Text(state.categories.firstOrNull { it.id == selectedCategory }?.name_ar ?: "اختر التخصص (اختياري)")
+                    }
+                    DropdownMenu(
+                        expanded = categoryMenuExpanded,
+                        onDismissRequest = { categoryMenuExpanded = false }
+                    ) {
+                        state.categories.forEach { category ->
+                            DropdownMenuItem(
+                                text = { Text(category.name_ar) },
+                                onClick = {
+                                    selectedCategory = category.id
+                                    categoryMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = bio,
                     onValueChange = { bio = it },
@@ -350,7 +374,7 @@ private fun ArtisanDashboardScreen(
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Button(onClick = { onBecomeArtisan(bio) }, enabled = !state.isLoading) {
+                Button(onClick = { onBecomeArtisan(bio, selectedCategory.ifBlank { null }) }, enabled = !state.isLoading) {
                     if (state.isLoading) CircularProgressIndicator(strokeWidth = 2.dp) else Text("إنشاء ملف حرفي")
                 }
             } else {
