@@ -1,0 +1,63 @@
+-- Ensure the designated email is the only account with administrative access.
+-- Remove any legacy admin grants that predate the designated-account guard.
+delete from public.user_roles ur
+where ur.role = 'admin'::public.app_role
+  and not exists (
+    select 1
+    from auth.users u
+    where u.id = ur.user_id
+      and lower(u.email) = 'laminedz.19@gmail.com'
+  );
+
+-- Backfill the designated account if it already has a profile.
+insert into public.user_roles (user_id, role)
+select p.id, 'admin'::public.app_role
+from public.profiles p
+join auth.users u on u.id = p.id
+where lower(u.email) = 'laminedz.19@gmail.com'
+on conflict (user_id, role) do nothing;
+
+-- A moderator role must not grant access to administrative data or actions.
+drop policy if exists "user roles admin read" on public.user_roles;
+create policy "user roles admin read"
+on public.user_roles
+for select
+to authenticated
+using (public.has_role((select auth.uid()), 'admin'::public.app_role));
+
+drop policy if exists "admin services read" on public.artisan_services;
+create policy "admin services read" on public.artisan_services
+for select
+using (public.has_role((select auth.uid()), 'admin'::public.app_role));
+
+drop policy if exists "admin services update" on public.artisan_services;
+create policy "admin services update" on public.artisan_services
+for update
+using (public.has_role((select auth.uid()), 'admin'::public.app_role))
+with check (public.has_role((select auth.uid()), 'admin'::public.app_role));
+
+drop policy if exists "admin requests read" on public.service_requests;
+create policy "admin requests read" on public.service_requests
+for select
+using (public.has_role((select auth.uid()), 'admin'::public.app_role));
+
+drop policy if exists "admin requests update" on public.service_requests;
+create policy "admin requests update" on public.service_requests
+for update
+using (public.has_role((select auth.uid()), 'admin'::public.app_role))
+with check (public.has_role((select auth.uid()), 'admin'::public.app_role));
+
+drop policy if exists "admin profiles read" on public.profiles;
+create policy "admin profiles read" on public.profiles
+for select
+using (public.has_role((select auth.uid()), 'admin'::public.app_role));
+
+drop policy if exists "admin financial reports read" on public.financial_transactions;
+create policy "admin financial reports read" on public.financial_transactions
+for select
+using (public.has_role((select auth.uid()), 'admin'::public.app_role));
+
+drop policy if exists "admin audit only" on public.admin_audit_logs;
+create policy "admin audit only" on public.admin_audit_logs
+for select
+using (public.has_role((select auth.uid()), 'admin'::public.app_role));
