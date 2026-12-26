@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_text.dart';
 
@@ -59,7 +59,7 @@ class _ArtisanHomeState extends State<ArtisanHome> {
                   child: ListTile(
                     title: Text(fr ? plan['name_fr'].toString() : plan['name_ar'].toString()),
                     subtitle: Text(plan['duration_months'].toString() + (fr ? ' mois' : ' أشهر')),
-                    trailing: Text(plan['price_dzd'] == null ? (fr ? 'Indisponible' : 'غير متاح') : plan['price_dzd'].toString() + ' دج'),
+                    trailing: Text(plan['price_dzd'] == null ? (fr ? 'Indisponible' : 'غير متاح') : "${plan['price_dzd']} دج"),
                   ),
                 )).toList(),
               );

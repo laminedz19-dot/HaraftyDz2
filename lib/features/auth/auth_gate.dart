@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_text.dart';
 import '../admin/admin_home.dart';
@@ -37,7 +37,9 @@ class _AuthGateState extends State<AuthGate> {
   Future<void> _refresh() async {
     final user = _client.auth.currentUser;
     if (user == null) {
-      if (mounted) setState(() { _role = null; _error = null; _loading = false; });
+      if (mounted) {
+        setState(() { _role = null; _error = null; _loading = false; });
+      }
       return;
     }
     if (mounted) setState(() => _loading = true);

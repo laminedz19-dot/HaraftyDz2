@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'core/app_config.dart';
 import 'features/auth/auth_gate.dart';
 
@@ -19,18 +18,14 @@ class _HaraftyAppState extends State<HaraftyApp> {
     debugShowCheckedModeBanner: false,
     locale: _locale,
     supportedLocales: const [Locale('ar'), Locale('fr')],
-    localizationsDelegates: const [
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF176B55)),
       scaffoldBackgroundColor: const Color(0xFFF7F9F8),
       appBarTheme: const AppBarTheme(centerTitle: false),
       inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-      cardTheme: const CardThemeData(elevation: 0, margin: EdgeInsets.symmetric(vertical: 6)),
+      cardTheme: CardThemeData(elevation: 0, margin: const EdgeInsets.symmetric(vertical: 6)),
     ),
     home: AppConfig.isConfigured
         ? AuthGate(onLocaleChanged: _setLocale)

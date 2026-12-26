@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_text.dart';
 
@@ -111,14 +111,14 @@ class _ArtisanDirectoryScreenState extends State<ArtisanDirectoryScreen> {
               children: [
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    value: _wilayaId,
+                    initialValue: _wilayaId,
                     isExpanded: true,
                     decoration: InputDecoration(labelText: fr ? 'Wilaya' : 'الولاية'),
                     items: [
                       DropdownMenuItem<String>(value: null, child: Text(fr ? 'Toutes' : 'كل الولايات')),
                       ..._wilayas.map((w) => DropdownMenuItem<String>(
                         value: w['id'].toString(),
-                        child: Text(w['code'].toString() + ' - ' + _name(w, context, 'name_ar', 'name_fr')),
+                        child: Text("${w['code']} - ${_name(w, context, 'name_ar', 'name_fr')}"),
                       )),
                     ],
                     onChanged: _selectWilaya,
@@ -127,7 +127,7 @@ class _ArtisanDirectoryScreenState extends State<ArtisanDirectoryScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    value: _communeId,
+                    initialValue: _communeId,
                     isExpanded: true,
                     decoration: InputDecoration(labelText: fr ? 'Commune' : 'البلدية'),
                     items: [

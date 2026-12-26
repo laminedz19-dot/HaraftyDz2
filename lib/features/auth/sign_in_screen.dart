@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_text.dart';
 
@@ -28,10 +28,12 @@ class _SignInScreenState extends State<SignInScreen> {
     setState(() { _busy = true; _message = null; });
     try {
       await _client.auth.signInWithOtp(phone: _phone.text.trim());
-      if (mounted) setState(() {
-        _codeSent = true;
-        _message = AppText.get(context, 'تم إرسال رمز التحقق عبر SMS.', 'Code SMS envoyé.');
-      });
+      if (mounted) {
+        setState(() {
+          _codeSent = true;
+          _message = AppText.get(context, 'تم إرسال رمز التحقق عبر SMS.', 'Code SMS envoyé.');
+        });
+      }
     } catch (error) {
       if (mounted) setState(() => _message = error.toString());
     } finally {
