@@ -3,7 +3,7 @@ package dz.harafty.client
 import dz.harafty.client.BuildConfig
 
 object SupabaseConfig {
-    val url: String = BuildConfig.SUPABASE_URL
+    val url: String = BuildConfig.SUPABASE_URL.ifBlank { "https://dotmoiorzpowzwlyapbr.supabase.co" }
     val publishableKey: String = BuildConfig.SUPABASE_PUBLISHABLE_KEY
 
     fun validate() {
