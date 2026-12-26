@@ -45,14 +45,16 @@ class MainActivity : ComponentActivity() { override fun onCreate(savedInstanceSt
 
 @Composable
 fun ClientApp(vm: ClientViewModel = viewModel()) {
+    var showAdmin by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var showSplash by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
     LaunchedEffect(Unit) { delay(5000); showSplash = false }
     if (showSplash) { SplashScreen(); return }
+    if (showAdmin) { AdminModule(onBack = { showAdmin = false }); return }
     val state by vm.state.collectAsState()
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme {
             if (!state.isAuthenticated && !state.isGuest) AuthScreen(state, vm::updateEmail, vm::updatePassword, vm::updateDisplayName, vm::updatePhone, { if (state.isRegisterMode) vm.signUp() else vm.signIn() }, { vm.setRegisterMode(!state.isRegisterMode) }, vm::browseAsGuest)
-            else ClientServicesScreen(state, vm::loadServices, vm::signOut, vm::updateDisplayName, vm::updatePhone, vm::saveProfile)
+            else ClientServicesScreen(state, vm::loadServices, vm::signOut, vm::updateDisplayName, vm::updatePhone, vm::saveProfile, onAdmin = { showAdmin = true })
         }
     }
 }
@@ -99,13 +101,13 @@ private fun AuthScreen(state: ClientUiState, onEmail: (String) -> Unit, onPasswo
 }
 
 @Composable
-private fun ClientServicesScreen(state: ClientUiState, onRefresh: () -> Unit, onLogout: () -> Unit, onName: (String) -> Unit, onPhone: (String) -> Unit, onSave: () -> Unit) {
+private fun ClientServicesScreen(state: ClientUiState, onRefresh: () -> Unit, onLogout: () -> Unit, onName: (String) -> Unit, onPhone: (String) -> Unit, onSave: () -> Unit, onAdmin: () -> Unit) {
     var profileOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     if (profileOpen) {
         ProfileScreen(state, onName, onPhone, onSave, { profileOpen = false }, onLogout)
         return
     }
-    Scaffold(topBar = { TopAppBar(title = { Text("الخدمات المتاحة") }, actions = { if (state.isGuest) TextButton(onClick = onLogout) { Text("دخول") } else { TextButton(onClick = { profileOpen = true }) { Text("ملفي") }; TextButton(onClick = onLogout) { Text("خروج") } } }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text("حرفتي DZ") }, actions = { TextButton(onClick = onAdmin) { Text("الإشراف") }; if (state.isGuest) TextButton(onClick = onLogout) { Text("دخول") } else { TextButton(onClick = { profileOpen = true }) { Text("ملفي") }; TextButton(onClick = onLogout) { Text("خروج") } } }) }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { if (state.isGuest) Text("أنت تتصفح كزائر — سجّل الدخول لطلب الخدمة", color = MaterialTheme.colorScheme.primary); Text("الخدمات المنشورة", style = MaterialTheme.typography.titleLarge); OutlinedButton(onClick = onRefresh, enabled = !state.isLoading, modifier = Modifier.padding(top = 8.dp)) { Text("تحديث الخدمات") } }
             state.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
