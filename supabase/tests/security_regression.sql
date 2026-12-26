@@ -88,6 +88,16 @@ begin
     raise exception 'all public tables must have RLS enabled; found % unsecured tables', unsecured_tables;
   end if;
 
+  if exists (
+    select 1
+    from pg_policies
+    where schemaname = 'public'
+      and tablename in ('user_roles', 'artisan_services', 'service_requests', 'profiles', 'financial_transactions', 'admin_audit_logs')
+      and coalesce(qual, '') ilike '%moderator%'
+  ) then
+    raise exception 'moderator role must not grant administrative read access';
+  end if;
+
   if not exists (
     select 1 from pg_indexes
     where schemaname = 'public'
