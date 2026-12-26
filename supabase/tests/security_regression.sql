@@ -144,6 +144,26 @@ begin
     raise exception 'mobile clients must not add or remove conversation members directly';
   end if;
 
+  if exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'conversation_members'
+      and cmd = 'INSERT'
+  ) then
+    raise exception 'conversation membership must be created by trusted database triggers only';
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'messages'
+      and cmd = 'INSERT'
+      and coalesce(with_check, '') ilike '%auth.uid%'
+      and coalesce(with_check, '') ilike '%conversation_members%'
+  ) then
+    raise exception 'message insert must verify sender identity and conversation membership';
+  end if;
+
   if has_table_privilege('anon', 'public.messages', 'SELECT,INSERT') then
     raise exception 'anon must not read or send messages';
   end if;
