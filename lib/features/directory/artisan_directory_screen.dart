@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_text.dart';
+import 'artisan_public_profile_screen.dart';
 
 class ArtisanDirectoryScreen extends StatefulWidget {
   const ArtisanDirectoryScreen({super.key, required this.onLocaleChanged});
@@ -172,7 +173,10 @@ class _ArtisanDirectoryScreenState extends State<ArtisanDirectoryScreen> {
                               place,
                             ].where((s) => s.isNotEmpty).join(' • ')),
                             trailing: artisan['is_verified'] == true
-                              ? const Icon(Icons.verified, color: Colors.blue) : null,
+                              ? const Icon(Icons.verified, color: Colors.blue) : const Icon(Icons.chevron_right),
+                            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => ArtisanPublicProfileScreen(artisan: artisan),
+                            )),
                           ),
                         );
                       },
