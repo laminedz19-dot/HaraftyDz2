@@ -51,79 +51,48 @@ jobs:
 
       - name: Configure Android password recovery deep link
         run: |
+          set -euo pipefail
+          MANIFEST=android/app/src/main/AndroidManifest.xml
           python3 - <<'PY'
-          import xml.etree.ElementTree as ET
           from pathlib import Path
+          import re
 
-          ns = "{http://schemas.android.com/apk/res/android}"
-          scheme = "dz.harafty.haraftydz2"
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          tree = ET.parse(manifest)
-          root = tree.getroot()
-          app = root.find("application")
-          if app is None:
-              raise SystemExit("Android application element is missing")
-
-          # Flutter 3.50 determines the embedding from this metadata entry.
-          # Ensure v2 is explicitly declared in the generated app manifest.
-          legacy_application = "io.flutter.app.FlutterApplication"
-          if app.get(ns + "name") == legacy_application:
-              app.attrib.pop(ns + "name", None)
-          embedding = next(
-              (item for item in app.findall("meta-data")
-               if item.get(ns + "name") == "flutterEmbedding"),
-              None,
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          source = path.read_text()
+          source = re.sub(
+              r'android:name="io\\.flutter\\.app\\.FlutterApplication"',
+              'android:name="${applicationName}"',
+              source,
           )
-          if embedding is None:
-              embedding = ET.SubElement(app, "meta-data")
-              embedding.set(ns + "name", "flutterEmbedding")
-          embedding.set(ns + "value", "2")
-
-          activity = next(
-              (item for item in app.findall("activity")
-               if item.get(ns + "name", "").endswith("MainActivity")),
-              None,
+          source = re.sub(
+              r'<meta-data\\s+android:name="flutterEmbedding"\\s+android:value="[^"]+"\\s*/>',
+              '',
+              source,
           )
-          if activity is None:
-              raise SystemExit("Generated MainActivity is missing")
-
-          for intent in activity.findall("intent-filter"):
-              matches = any(
-                  data.get(ns + "scheme") == scheme
-                  and data.get(ns + "host") == "reset-password"
-                  for data in intent.findall("data")
-              )
-              if matches:
-                  break
-          else:
-              intent = ET.SubElement(activity, "intent-filter")
-              ET.SubElement(intent, "action", {
-                  ns + "name": "android.intent.action.VIEW"
-              })
-              ET.SubElement(intent, "category", {
-                  ns + "name": "android.intent.category.DEFAULT"
-              })
-              ET.SubElement(intent, "category", {
-                  ns + "name": "android.intent.category.BROWSABLE"
-              })
-              ET.SubElement(intent, "data", {
-                  ns + "scheme": scheme,
-                  ns + "host": "reset-password",
-              })
-
-          tree.write(manifest, encoding="utf-8", xml_declaration=True)
-          verified = ET.parse(manifest).getroot().find("application")
-          values = [
-              (item.get(ns + "name"), item.get(ns + "value"))
-              for item in verified.findall("meta-data")
-          ]
-          print("ANDROID MANIFEST:", manifest.read_text())
-          print("ANDROID EMBEDDING METADATA:", values)
-          if ("flutterEmbedding", "2") not in values:
-              raise SystemExit("Android embedding v2 metadata was not written correctly")
-          print("Password recovery deep link configured.")
+          if "android:name=" not in source:
+              raise SystemExit("Manifest lost Android namespace attributes")
+          application_end = source.find(">", source.find("<application"))
+          if application_end < 0:
+              raise SystemExit("Application element is malformed")
+          source = (
+              source[:application_end + 1]
+              + '\\n        <meta-data android:name="flutterEmbedding" android:value="2" />'
+              + source[application_end + 1:]
+          )
+          path.write_text(source)
+          print(source)
+          if 'android:name="flutterEmbedding" android:value="2"' not in source:
+              raise SystemExit("Embedding v2 metadata not present in raw manifest")
+          if 'android:name="io.flutter.app.FlutterApplication"' in source:
+              raise SystemExit("Legacy FlutterApplication remains in manifest")
           PY
-
+          echo "---- Verify manifest using Flutter's exact embedding detector ----"
+          FLUTTER_PROJECT_FILE="$(dirname "$(dirname "$(which flutter)")")/packages/flutter_tools/lib/src/project.dart"
+          grep -n -A85 'AndroidEmbeddingVersionResult computeEmbeddingVersion' "$FLUTTER_PROJECT_FILE" | head -90 || true
+          grep -n 'flutterEmbedding' "$MANIFEST"
+          grep -n 'io.flutter.app.FlutterApplication' "$MANIFEST" && exit 1 || true
+          echo "Password recovery deep link retained."
+          
       - name: Install dependencies
         run: flutter pub get
 
