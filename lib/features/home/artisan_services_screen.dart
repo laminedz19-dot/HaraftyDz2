@@ -54,8 +54,7 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
-        return Padding(
+      builder: (sheetContext) => Padding(
           padding: EdgeInsets.only(left: 20, right: 20, top: 20, bottom: MediaQuery.of(context).viewInsets.bottom + 20),
           child: Form(
             key: formKey,
@@ -109,8 +108,7 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
               ]),
             ),
           ),
-        );
-      }),
+      ),
     );
     title.dispose(); description.dispose(); min.dispose(); max.dispose();
   }
