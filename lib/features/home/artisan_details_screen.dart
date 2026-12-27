@@ -1,0 +1,249 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/app_text.dart';
+
+class ArtisanDetailsScreen extends StatefulWidget {
+  const ArtisanDetailsScreen({
+    super.key,
+    required this.artisanId,
+    required this.artisanName,
+    required this.categoryName,
+    required this.location,
+    required this.onLocaleChanged,
+  });
+
+  final String artisanId;
+  final String artisanName;
+  final String categoryName;
+  final String location;
+  final ValueChanged<Locale> onLocaleChanged;
+
+  @override
+  State<ArtisanDetailsScreen> createState() => _ArtisanDetailsScreenState();
+}
+
+class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
+  final _client = Supabase.instance.client;
+  late Future<List<dynamic>> _servicesFuture;
+  bool _sending = false;
+  bool get _fr => AppText.isFrench(context);
+
+  @override
+  void initState() {
+    super.initState();
+    _servicesFuture = _loadServices();
+  }
+
+  Future<List<dynamic>> _loadServices() async => await _client
+      .from('artisan_services')
+      .select('id,title,description,price_min,price_max')
+      .eq('artisan_id', widget.artisanId)
+      .eq('is_active', true)
+      .order('title');
+
+  String _price(Map<String, dynamic> service) {
+    final low = service['price_min']?.toString();
+    final high = service['price_max']?.toString();
+    if (low == null && high == null) return _fr ? 'Sur devis' : 'السعر حسب الاتفاق';
+    if (low != null && high != null) return '$low - $high دج';
+    return '${low ?? high} دج';
+  }
+
+  Future<void> _requestService(Map<String, dynamic> service) async {
+    final description = TextEditingController();
+    DateTime? proposedAt;
+    final formKey = GlobalKey<FormState>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refreshDialog) => AlertDialog(
+          title: Text(_fr ? 'Demander ce service' : 'طلب هذه الخدمة'),
+          content: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(service['title'].toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: description,
+                  minLines: 3,
+                  maxLines: 5,
+                  maxLength: 1000,
+                  decoration: InputDecoration(labelText: _fr ? 'Describe your need *' : 'اشرح طلبك *', border: const OutlineInputBorder()),
+                  validator: (value) => value == null || value.trim().isEmpty ? (_fr ? 'Required field' : 'هذا الحقل إجباري') : null,
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: DateTime.now().add(const Duration(days: 1)),
+                      firstDate: DateTime.now(),
+                      lastDate: DateTime.now().add(const Duration(days: 365)),
+                    );
+                    if (picked != null) refreshDialog(() => proposedAt = picked);
+                  },
+                  icon: const Icon(Icons.calendar_today_outlined),
+                  label: Text(proposedAt == null
+                      ? (_fr ? 'Suggest a date (optional)' : 'اقترح تاريخاً (اختياري)')
+                      : '${proposedAt!.day.toString().padLeft(2, '0')}/${proposedAt!.month.toString().padLeft(2, '0')}/${proposedAt!.year}'),
+                ),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(_fr ? 'Cancel' : 'إلغاء')),
+            FilledButton(
+              onPressed: () { if (formKey.currentState!.validate()) Navigator.pop(dialogContext, true); },
+              child: Text(_fr ? 'Send request' : 'إرسال الطلب'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || !mounted) {
+      description.dispose();
+      return;
+    }
+
+    setState(() => _sending = true);
+    try {
+      final currentUser = _client.auth.currentUser;
+      if (currentUser == null) throw StateError('No signed-in customer');
+      final payload = <String, dynamic>{
+        'customer_id': currentUser.id,
+        'artisan_id': widget.artisanId,
+        'description': 'الخدمة: ${service['title']}\n${description.text.trim()}',
+        if (proposedAt != null) 'proposed_at': proposedAt!.toIso8601String(),
+      };
+      await _client.from('service_requests').insert(payload);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_fr ? 'Your request was sent successfully.' : 'تم إرسال طلبك للحرفي بنجاح.')));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_fr ? 'Unable to send the request. Please try again.' : 'تعذّر إرسال الطلب. حاول مرة أخرى.')));
+      }
+    } finally {
+      description.dispose();
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fr = _fr;
+    return Directionality(
+      textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8F6F0),
+        appBar: AppBar(
+          title: Text(fr ? 'Artisan details' : 'ملف الحرفي'),
+          backgroundColor: const Color(0xFF0E5A41),
+          foregroundColor: Colors.white,
+          actions: [
+            TextButton(
+              onPressed: () => widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr')),
+              child: Text(fr ? 'العربية' : 'Français', style: const TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    const CircleAvatar(radius: 28, backgroundColor: Color(0xFFE5F1EA), child: Icon(Icons.handyman_outlined, size: 30, color: Color(0xFF0E5A41))),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(widget.artisanName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
+                  ]),
+                  if (widget.categoryName.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(widget.categoryName, style: const TextStyle(color: Color(0xFF0E5A41), fontWeight: FontWeight.w600)),
+                  ],
+                  if (widget.location.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(widget.location, style: const TextStyle(color: Colors.black54)),
+                  ],
+                ]),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(fr ? 'Available services' : 'الخدمات المتاحة', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            FutureBuilder<List<dynamic>>(
+              future: _servicesFuture,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) return _ServiceMessage(
+                  text: fr ? 'Could not load services.' : 'تعذّر تحميل الخدمات.',
+                  action: fr ? 'Retry' : 'إعادة المحاولة',
+                  onPressed: () => setState(() => _servicesFuture = _loadServices()),
+                );
+                if (!snapshot.hasData) return const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()));
+                final services = snapshot.data!;
+                if (services.isEmpty) return _ServiceMessage(text: fr ? 'No active services at the moment.' : 'لا توجد خدمات منشورة حالياً.');
+                return Column(
+                  children: services.map((item) {
+                    final service = item as Map<String, dynamic>;
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(service['title'].toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                          if ((service['description'] ?? '').toString().trim().isNotEmpty) ...[
+                            const SizedBox(height: 7),
+                            Text(service['description'].toString(), style: const TextStyle(height: 1.45)),
+                          ],
+                          const SizedBox(height: 10),
+                          Text(_price(service), style: const TextStyle(color: Color(0xFF0E5A41), fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: _sending ? null : () => _requestService(service),
+                              icon: const Icon(Icons.send_rounded),
+                              label: Text(fr ? 'Request this service' : 'اطلب هذه الخدمة'),
+                              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+            if (_sending) const LinearProgressIndicator(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ServiceMessage extends StatelessWidget {
+  const _ServiceMessage({required this.text, this.action, this.onPressed});
+  final String text;
+  final String? action;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+    child: Column(children: [
+      Text(text, textAlign: TextAlign.center),
+      if (onPressed != null) ...[
+        const SizedBox(height: 10),
+        OutlinedButton(onPressed: onPressed, child: Text(action ?? 'Retry')),
+      ],
+    ]),
+  );
+}
