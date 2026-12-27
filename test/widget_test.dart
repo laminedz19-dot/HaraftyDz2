@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:haraftydz2/main.dart';
+import 'package:haraftydz2/app.dart';
 
 void main() {
   testWidgets('shows the branded Harafty DZ splash screen', (tester) async {
