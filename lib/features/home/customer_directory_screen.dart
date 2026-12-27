@@ -61,9 +61,10 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
 
   Future<void> _applyFilters({String? wilayaId, String? communeId, String? categoryId, bool clearWilaya = false, bool clearCommune = false, bool clearCategory = false}) async {
     final nextWilaya = clearWilaya ? null : (wilayaId ?? _wilayaId);
+    final wilayaChanged = nextWilaya != _wilayaId;
     setState(() {
       _wilayaId = nextWilaya;
-      if (clearWilaya || nextWilaya != _wilayaId) _communeId = null;
+      if (clearWilaya || wilayaChanged) _communeId = null;
       if (clearCommune || clearWilaya) _communeId = null;
       else if (communeId != null) _communeId = communeId;
       if (clearCategory) _categoryId = null;
