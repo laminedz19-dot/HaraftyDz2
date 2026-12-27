@@ -1,4 +1,4 @@
-name: Harafty DZ - Clean Flutter Android Build
+name: Flutter CI
 
 on:
   push:
@@ -16,7 +16,6 @@ jobs:
   android:
     name: Android clean build
     runs-on: ubuntu-latest
-    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,14 +32,59 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Show toolchain
-        run: |
-          flutter --version
-          dart --version
-          java -version
-
       - name: Generate fresh native platform projects
         run: flutter create --platforms=android,ios --org dz.harafty --project-name haraftydz2 .
+
+      - name: Configure Android password recovery deep link
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          ns = "{http://schemas.android.com/apk/res/android}"
+          scheme = "dz.harafty.haraftydz2"
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+          app = root.find("application")
+          if app is None:
+              raise SystemExit("Android application element is missing")
+
+          activity = next(
+              (item for item in app.findall("activity")
+               if item.get(ns + "name", "").endswith("MainActivity")),
+              None,
+          )
+          if activity is None:
+              raise SystemExit("Generated MainActivity is missing")
+
+          for intent in activity.findall("intent-filter"):
+              matches = any(
+                  data.get(ns + "scheme") == scheme
+                  and data.get(ns + "host") == "reset-password"
+                  for data in intent.findall("data")
+              )
+              if matches:
+                  break
+          else:
+              intent = ET.SubElement(activity, "intent-filter")
+              ET.SubElement(intent, "action", {
+                  ns + "name": "android.intent.action.VIEW"
+              })
+              ET.SubElement(intent, "category", {
+                  ns + "name": "android.intent.category.DEFAULT"
+              })
+              ET.SubElement(intent, "category", {
+                  ns + "name": "android.intent.category.BROWSABLE"
+              })
+              ET.SubElement(intent, "data", {
+                  ns + "scheme": scheme,
+                  ns + "host": "reset-password",
+              })
+
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          print("Password recovery deep link configured.")
+          PY
 
       - name: Install dependencies
         run: flutter pub get
@@ -57,7 +101,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: harafty-dz-clean-debug-apk
+          name: harafty-dz-auth-foundation-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
-          retention-days: 14
