@@ -79,7 +79,7 @@ class _HaraftySplashScreenState extends State<HaraftySplashScreen> {
                       maxHeight: 300,
                     ),
                     child: Image.asset(
-                      'assets/images/harafty_dz_icon.png',
+                      'assets/images/harafty_dz_icon.webp',
                       fit: BoxFit.contain,
                       errorBuilder: (context, error, stackTrace) => const Icon(
                         Icons.handyman_rounded,
