@@ -23,6 +23,38 @@ jobs:
           cache: true
       - name: Generate platform folders
         run: flutter create . --platforms=android,ios --project-name haraftydz2 --org dz.harafty
+      - name: Configure password recovery deep links
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          scheme = "dz.harafty.haraftydz2"
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          tree = ET.parse(manifest)
+          android = "{http://schemas.android.com/apk/res/android}"
+          app = tree.getroot().find("application")
+          activity = next((item for item in app.findall("activity") if item.get(android + "name") == ".MainActivity"), None)
+          if activity is None:
+              raise SystemExit("MainActivity not found in generated Android manifest")
+          if not any(data.get(android + "scheme") == scheme for intent in activity.findall("intent-filter") for data in intent.findall("data")):
+              intent = ET.SubElement(activity, "intent-filter")
+              ET.SubElement(intent, "action", {android + "name": "android.intent.action.VIEW"})
+              ET.SubElement(intent, "category", {android + "name": "android.intent.category.DEFAULT"})
+              ET.SubElement(intent, "category", {android + "name": "android.intent.category.BROWSABLE"})
+              ET.SubElement(intent, "data", {android + "scheme": scheme, android + "host": "reset-password"})
+              tree.write(manifest, encoding="utf-8", xml_declaration=True)
+
+          info = Path("ios/Runner/Info.plist")
+          with info.open("rb") as stream:
+              data = plistlib.load(stream)
+          urls = data.setdefault("CFBundleURLTypes", [])
+          if not any(scheme in item.get("CFBundleURLSchemes", []) for item in urls):
+              urls.append({"CFBundleURLName": "dz.harafty.haraftydz2", "CFBundleURLSchemes": [scheme]})
+          with info.open("wb") as stream:
+              plistlib.dump(data, stream)
+          PY
       - name: Install dependencies
         run: flutter pub get
       - name: Configure Android release signing
@@ -171,6 +203,38 @@ jobs:
           cache: true
       - name: Generate platform folders
         run: flutter create . --platforms=android,ios --project-name haraftydz2 --org dz.harafty
+      - name: Configure password recovery deep links
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          scheme = "dz.harafty.haraftydz2"
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          tree = ET.parse(manifest)
+          android = "{http://schemas.android.com/apk/res/android}"
+          app = tree.getroot().find("application")
+          activity = next((item for item in app.findall("activity") if item.get(android + "name") == ".MainActivity"), None)
+          if activity is None:
+              raise SystemExit("MainActivity not found in generated Android manifest")
+          if not any(data.get(android + "scheme") == scheme for intent in activity.findall("intent-filter") for data in intent.findall("data")):
+              intent = ET.SubElement(activity, "intent-filter")
+              ET.SubElement(intent, "action", {android + "name": "android.intent.action.VIEW"})
+              ET.SubElement(intent, "category", {android + "name": "android.intent.category.DEFAULT"})
+              ET.SubElement(intent, "category", {android + "name": "android.intent.category.BROWSABLE"})
+              ET.SubElement(intent, "data", {android + "scheme": scheme, android + "host": "reset-password"})
+              tree.write(manifest, encoding="utf-8", xml_declaration=True)
+
+          info = Path("ios/Runner/Info.plist")
+          with info.open("rb") as stream:
+              data = plistlib.load(stream)
+          urls = data.setdefault("CFBundleURLTypes", [])
+          if not any(scheme in item.get("CFBundleURLSchemes", []) for item in urls):
+              urls.append({"CFBundleURLName": "dz.harafty.haraftydz2", "CFBundleURLSchemes": [scheme]})
+          with info.open("wb") as stream:
+              plistlib.dump(data, stream)
+          PY
       - name: Install dependencies
         run: flutter pub get
       - name: Build iOS simulator app without signing
