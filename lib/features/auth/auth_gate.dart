@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
+import '../home/customer_directory_screen.dart';
 import '../home/role_home_screen.dart';
 import 'password_recovery_screen.dart';
 import 'sign_in_screen.dart';
@@ -90,8 +91,12 @@ class _AuthGateState extends State<AuthGate> {
         if (!snapshot.hasData) {
           return const _RoleLoadingScreen();
         }
+        final role = snapshot.data!;
+        if (role == 'customer') {
+          return CustomerDirectoryScreen(onLocaleChanged: widget.onLocaleChanged);
+        }
         return RoleHomeScreen(
-          role: snapshot.data!,
+          role: role,
           displayName: user.userMetadata?['full_name']?.toString() ??
               user.email ??
               'مستخدم حرفتي',
