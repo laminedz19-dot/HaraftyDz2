@@ -10,6 +10,8 @@ class HaraftyApp extends StatefulWidget {
 
 class _HaraftyAppState extends State<HaraftyApp> {
   Locale _locale = const Locale('ar');
+  bool _showSplash = true;
+
   void _setLocale(Locale locale) => setState(() => _locale = locale);
 
   @override
@@ -30,9 +32,91 @@ class _HaraftyAppState extends State<HaraftyApp> {
         margin: EdgeInsets.symmetric(vertical: 6),
       ),
     ),
-    home: AppConfig.isConfigured
-        ? AuthGate(onLocaleChanged: _setLocale)
-        : const _ConfigurationScreen(),
+    home: _showSplash
+        ? HaraftySplashScreen(
+            onFinished: () => setState(() => _showSplash = false),
+          )
+        : AppConfig.isConfigured
+            ? AuthGate(onLocaleChanged: _setLocale)
+            : const _ConfigurationScreen(),
+  );
+}
+
+class HaraftySplashScreen extends StatefulWidget {
+  const HaraftySplashScreen({super.key, required this.onFinished});
+
+  final VoidCallback onFinished;
+
+  @override
+  State<HaraftySplashScreen> createState() => _HaraftySplashScreenState();
+}
+
+class _HaraftySplashScreenState extends State<HaraftySplashScreen> {
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(const Duration(milliseconds: 2200), () {
+      if (mounted) widget.onFinished();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: const Color(0xFFF9FAFC),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: 300,
+                      maxHeight: 300,
+                    ),
+                    child: Image.asset(
+                      'assets/images/harafty_dz_icon.png',
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) => const Icon(
+                        Icons.handyman_rounded,
+                        size: 150,
+                        color: Color(0xFF092D5C),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 28),
+                const Text(
+                  'برمجة راهم محمد لمين',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(0xFF092D5C),
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+                const SizedBox(height: 9),
+                const Text(
+                  '2026-2027',
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    color: Color(0xFFF07800),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
   );
 }
 
@@ -51,7 +135,7 @@ class _ConfigurationScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.handyman_outlined, size: 64),
+                const Icon(Icons.handyman_outlined, size: 64),
                 const SizedBox(height: 16),
                 const Text('حرفتي DZ', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
