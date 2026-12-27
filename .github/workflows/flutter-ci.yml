@@ -64,6 +64,21 @@ jobs:
           if app is None:
               raise SystemExit("Android application element is missing")
 
+          # Flutter 3.50 determines the embedding from this metadata entry.
+          # Ensure v2 is explicitly declared in the generated app manifest.
+          legacy_application = "io.flutter.app.FlutterApplication"
+          if app.get(ns + "name") == legacy_application:
+              app.attrib.pop(ns + "name", None)
+          embedding = next(
+              (item for item in app.findall("meta-data")
+               if item.get(ns + "name") == "flutterEmbedding"),
+              None,
+          )
+          if embedding is None:
+              embedding = ET.SubElement(app, "meta-data")
+              embedding.set(ns + "name", "flutterEmbedding")
+          embedding.set(ns + "value", "2")
+
           activity = next(
               (item for item in app.findall("activity")
                if item.get(ns + "name", "").endswith("MainActivity")),
