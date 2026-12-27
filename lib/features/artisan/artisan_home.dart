@@ -90,7 +90,7 @@ class _ArtisanHomeState extends State<ArtisanHome> {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
               }
-              if (snapshot.hasError) return Text(snapshot.error.toString());
+              if (snapshot.hasError) return Text('تعذّر تحميل البيانات. حاول مجدداً.');
               final plans = snapshot.data ?? [];
               if (plans.isEmpty) return Text(fr ? 'Aucune formule activée pour le moment.' : 'لم يتم تفعيل أي خطة اشتراك بعد.');
               return Column(
