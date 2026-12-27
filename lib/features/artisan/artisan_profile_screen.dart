@@ -90,7 +90,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
       });
     } catch (error) {
       if (mounted) setState(() {
-        _error = error.toString();
+        _error = 'تعذّر تحميل الملف الشخصي. حاول مجدداً.';
         _loading = false;
       });
     }
@@ -111,7 +111,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
           .order('name_ar');
       if (mounted) setState(() => _communes = List<Map<String, dynamic>>.from(rows));
     } catch (error) {
-      if (mounted) _showMessage(error.toString(), isError: true);
+      if (mounted) _showMessage('تعذّر حفظ التغييرات. حاول مجدداً.', isError: true);
     }
   }
 
@@ -165,7 +165,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         _showMessage(fr ? 'Profil enregistré avec succès.' : 'تم حفظ ملفك بنجاح.');
       }
     } catch (error) {
-      if (mounted) _showMessage(error.toString(), isError: true);
+      if (mounted) _showMessage('تعذّر حفظ التغييرات. حاول مجدداً.', isError: true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
