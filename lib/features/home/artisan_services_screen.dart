@@ -50,7 +50,6 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
     final min = TextEditingController(text: service?['price_min']?.toString() ?? '');
     final max = TextEditingController(text: service?['price_max']?.toString() ?? '');
     final formKey = GlobalKey<FormState>();
-    var saving = false;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -75,7 +74,7 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
                 ]),
                 const SizedBox(height: 18),
                 FilledButton(
-                  onPressed: saving ? null : () async {
+                  onPressed: () async {
                     if (!formKey.currentState!.validate()) return;
                     final low = double.tryParse(min.text.trim().replaceAll(',', '.'));
                     final high = double.tryParse(max.text.trim().replaceAll(',', '.'));
@@ -83,7 +82,6 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
                       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_fr ? 'Le prix maximum doit dépasser le minimum.' : 'السعر الأقصى يجب أن يكون أكبر من أو يساوي السعر الأدنى.')));
                       return;
                     }
-                    setSheetState(() => saving = true);
                     try {
                       final payload = {
                         'artisan_id': _client.auth.currentUser!.id,
@@ -101,7 +99,6 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
                       await _load();
                     } catch (_) {
                       if (sheetContext.mounted) {
-                        setSheetState(() => saving = false);
                         ScaffoldMessenger.of(sheetContext).showSnackBar(SnackBar(content: Text(_fr ? 'Enregistrement impossible.' : 'تعذّر حفظ الخدمة. حاول مجدداً.')));
                       }
                     }
