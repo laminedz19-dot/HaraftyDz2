@@ -19,6 +19,8 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
   late Future<List<dynamic>> _referencesFuture;
   late Future<List<dynamic>> _artisansFuture;
   String? _wilayaId;
+  String? _communeId;
+  List<Map<String, dynamic>> _communes = [];
   String? _categoryId;
   int _revision = 0;
 
@@ -52,25 +54,32 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
         .select('user_id,bio,experience_years,is_available,verified_at,profiles!inner(display_name,phone),categories(name_ar,name_fr),wilayas(name_ar,name_fr),communes(name_ar,name_fr)')
         .eq('is_available', true);
     if (_wilayaId != null) query = query.eq('wilaya_id', _wilayaId!);
+    if (_communeId != null) query = query.eq('commune_id', _communeId!);
     if (_categoryId != null) query = query.eq('category_id', _categoryId!);
     return await query;
   }
 
-  void _applyFilters({String? wilayaId, String? categoryId, bool clearWilaya = false, bool clearCategory = false}) {
+  Future<void> _applyFilters({String? wilayaId, String? communeId, String? categoryId, bool clearWilaya = false, bool clearCommune = false, bool clearCategory = false}) async {
+    final nextWilaya = clearWilaya ? null : (wilayaId ?? _wilayaId);
     setState(() {
-      if (clearWilaya) {
-        _wilayaId = null;
-      } else if (wilayaId != null) {
-        _wilayaId = wilayaId;
-      }
-      if (clearCategory) {
-        _categoryId = null;
-      } else if (categoryId != null) {
-        _categoryId = categoryId;
-      }
+      _wilayaId = nextWilaya;
+      if (clearWilaya || nextWilaya != _wilayaId) _communeId = null;
+      if (clearCommune || clearWilaya) _communeId = null;
+      else if (communeId != null) _communeId = communeId;
+      if (clearCategory) _categoryId = null;
+      else if (categoryId != null) _categoryId = categoryId;
+      if (clearWilaya) _communes = [];
       _artisansFuture = _loadArtisans();
       _revision++;
     });
+    if (nextWilaya != null && (clearWilaya == false) && (wilayaId != null)) {
+      try {
+        final rows = await _client.from('communes').select('id,name_ar,name_fr').eq('wilaya_id', nextWilaya).eq('is_active', true).order('name_ar');
+        if (mounted && _wilayaId == nextWilaya) setState(() => _communes = rows.cast<Map<String, dynamic>>());
+      } catch (_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppText.get(context, 'تعذّر تحميل البلديات.', 'Impossible de charger les communes.'))));
+      }
+    }
   }
 
   String _name(Map<String, dynamic>? data, bool fr) {
@@ -188,6 +197,22 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                       }),
                     ],
                     onChanged: (value) => _applyFilters(wilayaId: value, clearWilaya: value == null),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: _communeId,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: fr ? 'Commune' : 'البلدية',
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+                    ),
+                    items: [
+                      DropdownMenuItem<String>(value: null, child: Text(fr ? 'Toutes les communes' : 'كل البلديات')),
+                      ..._communes.map((row) => DropdownMenuItem<String>(value: row['id'].toString(), child: Text(_name(row, fr)))),
+                    ],
+                    onChanged: _wilayaId == null ? null : (value) => _applyFilters(communeId: value, clearCommune: value == null),
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
