@@ -25,6 +25,26 @@ class _SignInScreenState extends State<SignInScreen> {
   String? _message;
   bool _messageIsError = false;
 
+  String _safeAuthMessage(Object error) {
+    final raw = error.toString().toLowerCase();
+    if (raw.contains('socketexception') || raw.contains('failed host lookup') || raw.contains('network')) {
+      return _msg('تعذّر الاتصال. تحقق من الإنترنت وحاول مجدداً.', 'Connexion impossible. Vérifiez Internet et réessayez.');
+    }
+    if (raw.contains('invalid login credentials')) {
+      return _msg('البريد الإلكتروني أو كلمة المرور غير صحيحة.', 'E-mail ou mot de passe incorrect.');
+    }
+    if (raw.contains('already registered') || raw.contains('user already registered')) {
+      return _msg('هذا البريد مسجّل من قبل. جرّب تسجيل الدخول.', 'Cette adresse est déjà inscrite. Essayez de vous connecter.');
+    }
+    if (raw.contains('password should be') || raw.contains('weak_password')) {
+      return _msg('كلمة المرور ضعيفة. اختر كلمة مرور أقوى.', 'Mot de passe trop faible. Choisissez-en un plus robuste.');
+    }
+    if (raw.contains('email not confirmed')) {
+      return _msg('يرجى تأكيد بريدك الإلكتروني أولاً.', 'Veuillez d’abord confirmer votre adresse e-mail.');
+    }
+    return _msg('تعذّر إتمام العملية. حاول مجدداً بعد قليل.', 'Opération impossible. Réessayez dans quelques instants.');
+  }
+
   SupabaseClient get _client => Supabase.instance.client;
 
   @override
@@ -88,7 +108,7 @@ class _SignInScreenState extends State<SignInScreen> {
     } on AuthException catch (error) {
       if (mounted) {
         setState(() {
-          _message = error.message;
+          _message = _safeAuthMessage(error);
           _messageIsError = true;
         });
       }
@@ -115,7 +135,7 @@ class _SignInScreenState extends State<SignInScreen> {
     }
     setState(() { _busy = true; _message = null; });
     try {
-      await _client.auth.resetPasswordForEmail(email);
+      await _client.auth.resetPasswordForEmail(email, redirectTo: 'dz.harafty.haraftydz2://reset-password');
       if (mounted) {
         setState(() {
           _message = _msg('إذا كان البريد مسجلاً، ستصلك رسالة لاستعادة كلمة المرور.', 'Si cette adresse est enregistrée, vous recevrez un e-mail de réinitialisation.');
@@ -123,7 +143,7 @@ class _SignInScreenState extends State<SignInScreen> {
         });
       }
     } on AuthException catch (error) {
-      if (mounted) setState(() { _message = error.message; _messageIsError = true; });
+      if (mounted) setState(() { _message = _safeAuthMessage(error); _messageIsError = true; });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -234,7 +254,7 @@ class _SignInScreenState extends State<SignInScreen> {
                             ),
                             const SizedBox(height: 22),
                             Text(
-                              fr ? 'Connexion sécurisée par e-mail et mot de passe avec Supabase.' : 'تسجيل آمن بالبريد الإلكتروني وكلمة المرور عبر Supabase.',
+                              fr ? 'Un accès simple et sécurisé à votre espace Harafty.' : 'دخول بسيط وآمن إلى فضائك في حرفتي.',
                               textAlign: TextAlign.center,
                               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xFF68736D), height: 1.5),
                             ),
