@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide GlobalMaterialLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/app_config.dart';
@@ -74,7 +74,7 @@ class _SplashScreen extends StatelessWidget {
                       width: 190,
                       height: 190,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Icon(
+                      errorBuilder: (context, error, stackTrace) => const Icon(
                         Icons.handyman_rounded,
                         size: 130,
                         color: Color(0xFF0E5A41),
