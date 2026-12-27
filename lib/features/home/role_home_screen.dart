@@ -183,12 +183,6 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
                   },
                 ),
                 const SizedBox(height: 12),
-                const _InfoCard(
-                  icon: Icons.shield_outlined,
-                  title: ' ',
-                  value: '',
-                  hideTitle: true,
-                ),
                 Text(
                   fr
                       ? 'Les indicateurs sont consultés en lecture seule. Aucune demande ni aucun compte n’est modifié depuis ce tableau.'
@@ -253,13 +247,11 @@ class _InfoCard extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.value,
-    this.hideTitle = false,
   });
 
   final IconData icon;
   final String title;
   final String value;
-  final bool hideTitle;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -277,7 +269,7 @@ class _InfoCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (!hideTitle) Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
                   if (value.isNotEmpty) Text(value, style: const TextStyle(height: 1.5, color: Colors.black54)),
                 ],
               ),
