@@ -1,0 +1,349 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/app_text.dart';
+
+class CustomerDirectoryScreen extends StatefulWidget {
+  const CustomerDirectoryScreen({super.key, required this.onLocaleChanged});
+
+  final ValueChanged<Locale> onLocaleChanged;
+
+  @override
+  State<CustomerDirectoryScreen> createState() => _CustomerDirectoryScreenState();
+}
+
+class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
+  final _search = TextEditingController();
+  late Future<List<dynamic>> _referencesFuture;
+  late Future<List<dynamic>> _artisansFuture;
+  String? _wilayaId;
+  String? _categoryId;
+  int _revision = 0;
+
+  SupabaseClient get _client => Supabase.instance.client;
+
+  @override
+  void initState() {
+    super.initState();
+    _referencesFuture = _loadReferences();
+    _artisansFuture = _loadArtisans();
+    _search.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<List<dynamic>> _loadReferences() async {
+    final results = await Future.wait([
+      _client.from('categories').select('id,name_ar,name_fr').eq('is_active', true).order('name_ar'),
+      _client.from('wilayas').select('id,code,name_ar,name_fr').eq('is_active', true).order('code'),
+    ]);
+    return results;
+  }
+
+  Future<List<dynamic>> _loadArtisans() async {
+    var query = _client
+        .from('artisan_profiles')
+        .select('user_id,bio,experience_years,is_available,profiles!inner(display_name,phone),categories(name_ar,name_fr),wilayas(name_ar,name_fr),communes(name_ar,name_fr)')
+        .eq('is_available', true);
+    if (_wilayaId != null) query = query.eq('wilaya_id', _wilayaId!);
+    if (_categoryId != null) query = query.eq('category_id', _categoryId!);
+    return await query;
+  }
+
+  void _applyFilters({String? wilayaId, String? categoryId, bool clearWilaya = false, bool clearCategory = false}) {
+    setState(() {
+      if (clearWilaya) {
+        _wilayaId = null;
+      } else if (wilayaId != null) {
+        _wilayaId = wilayaId;
+      }
+      if (clearCategory) {
+        _categoryId = null;
+      } else if (categoryId != null) {
+        _categoryId = categoryId;
+      }
+      _artisansFuture = _loadArtisans();
+      _revision++;
+    });
+  }
+
+  String _name(Map<String, dynamic>? data, bool fr) {
+    if (data == null) return '';
+    return (fr ? data['name_fr'] : data['name_ar'])?.toString() ??
+        data['name_ar']?.toString() ??
+        '';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fr = AppText.isFrench(context);
+    final direction = fr ? TextDirection.ltr : TextDirection.rtl;
+    return Directionality(
+      textDirection: direction,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8F6F0),
+        appBar: AppBar(
+          title: const Text('حرفتي DZ'),
+          backgroundColor: const Color(0xFF0E5A41),
+          foregroundColor: Colors.white,
+          actions: [
+            TextButton(
+              onPressed: () => widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr')),
+              child: Text(fr ? 'العربية' : 'Français', style: const TextStyle(color: Colors.white)),
+            ),
+            IconButton(
+              tooltip: fr ? 'Déconnexion' : 'تسجيل الخروج',
+              onPressed: () => _client.auth.signOut(),
+              icon: const Icon(Icons.logout_rounded),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: FutureBuilder<List<dynamic>>(
+            future: _referencesFuture,
+            builder: (context, references) {
+              if (references.hasError) {
+                return _MessageState(
+                  message: fr ? 'Impossible de charger les filtres.' : 'تعذّر تحميل خيارات البحث.',
+                  actionLabel: fr ? 'Réessayer' : 'إعادة المحاولة',
+                  onAction: () => setState(() => _referencesFuture = _loadReferences()),
+                );
+              }
+              if (!references.hasData) return const Center(child: CircularProgressIndicator());
+              final categories = references.data![0] as List<dynamic>;
+              final wilayas = references.data![1] as List<dynamic>;
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF06291D), Color(0xFF0E5A41)],
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                      ),
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          fr ? 'Trouvez le bon artisan' : 'اعثر على الحرفي المناسب',
+                          style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          fr ? 'Recherchez des professionnels et des services près de chez vous.' : 'ابحث عن الحرفيين والخدمات المتاحة في ولايتك.',
+                          style: const TextStyle(color: Colors.white70, height: 1.5),
+                        ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: _search,
+                          textInputAction: TextInputAction.search,
+                          decoration: InputDecoration(
+                            hintText: fr ? 'Nom, métier ou service' : 'اسم الحرفي أو المهنة أو الخدمة',
+                            prefixIcon: const Icon(Icons.search_rounded),
+                            filled: true,
+                            fillColor: Colors.white,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(fr ? 'Filtrer les résultats' : 'تصفية النتائج', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: _wilayaId,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: fr ? 'Wilaya' : 'الولاية',
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+                    ),
+                    items: [
+                      DropdownMenuItem<String>(value: null, child: Text(fr ? 'Toutes les wilayas' : 'كل الولايات')),
+                      ...wilayas.map((item) {
+                        final row = item as Map<String, dynamic>;
+                        return DropdownMenuItem<String>(
+                          value: row['id']?.toString(),
+                          child: Text('${row['code'] ?? ''} - ${_name(row, fr)}'),
+                        );
+                      }),
+                    ],
+                    onChanged: (value) => _applyFilters(wilayaId: value, clearWilaya: value == null),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: _categoryId,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: fr ? 'Métier' : 'التخصص',
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+                    ),
+                    items: [
+                      DropdownMenuItem<String>(value: null, child: Text(fr ? 'Tous les métiers' : 'كل التخصصات')),
+                      ...categories.map((item) {
+                        final row = item as Map<String, dynamic>;
+                        return DropdownMenuItem<String>(
+                          value: row['id']?.toString(),
+                          child: Text(_name(row, fr)),
+                        );
+                      }),
+                    ],
+                    onChanged: (value) => _applyFilters(categoryId: value, clearCategory: value == null),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(child: Text(fr ? 'Artisans disponibles' : 'الحرفيون المتاحون', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+                      IconButton(
+                        tooltip: fr ? 'Actualiser' : 'تحديث',
+                        onPressed: () => setState(() => _artisansFuture = _loadArtisans()),
+                        icon: const Icon(Icons.refresh_rounded),
+                      ),
+                    ],
+                  ),
+                  FutureBuilder<List<dynamic>>(
+                    key: ValueKey(_revision),
+                    future: _artisansFuture,
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return _MessageState(
+                          message: fr ? 'Le chargement des artisans a échoué.' : 'تعذّر تحميل قائمة الحرفيين.',
+                          actionLabel: fr ? 'Réessayer' : 'إعادة المحاولة',
+                          onAction: () => setState(() => _artisansFuture = _loadArtisans()),
+                        );
+                      }
+                      if (!snapshot.hasData) return const Padding(
+                        padding: EdgeInsets.all(28),
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                      final term = _search.text.trim().toLowerCase();
+                      final artisans = snapshot.data!.where((item) {
+                        final row = item as Map<String, dynamic>;
+                        final profile = row['profiles'] as Map<String, dynamic>?;
+                        final category = row['categories'] as Map<String, dynamic>?;
+                        final name = profile?['display_name']?.toString().toLowerCase() ?? '';
+                        final bio = row['bio']?.toString().toLowerCase() ?? '';
+                        final profession = _name(category, fr).toLowerCase();
+                        return term.isEmpty || name.contains(term) || bio.contains(term) || profession.contains(term);
+                      }).toList();
+                      if (artisans.isEmpty) {
+                        return _MessageState(
+                          message: fr
+                              ? 'Aucun artisan disponible pour ces critères. Essayez une autre wilaya ou un autre métier.'
+                              : 'ما لقيناش حرفيين متاحين بهذه المعايير. جرّب ولاية أو تخصصاً آخر.',
+                        );
+                      }
+                      return Column(
+                        children: artisans.map((item) {
+                          final row = item as Map<String, dynamic>;
+                          final profile = row['profiles'] as Map<String, dynamic>? ?? {};
+                          final category = row['categories'] as Map<String, dynamic>?;
+                          final wilaya = row['wilayas'] as Map<String, dynamic>?;
+                          final commune = row['communes'] as Map<String, dynamic>?;
+                          final location = [_name(commune, fr), _name(wilaya, fr)].where((part) => part.isNotEmpty).join('، ');
+                          final experience = row['experience_years'];
+                          return Card(
+                            color: Colors.white,
+                            margin: const EdgeInsets.only(bottom: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const CircleAvatar(
+                                        backgroundColor: Color(0xFFE5F1EA),
+                                        child: Icon(Icons.handyman_outlined, color: Color(0xFF0E5A41)),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(profile['display_name']?.toString() ?? (fr ? 'Artisan' : 'حرفي'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                                            const SizedBox(height: 3),
+                                            Text(_name(category, fr), style: const TextStyle(color: Color(0xFF0E5A41), fontWeight: FontWeight.w600)),
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(Icons.verified_outlined, color: Color(0xFF0E5A41)),
+                                    ],
+                                  ),
+                                  if (location.isNotEmpty) ...[
+                                    const SizedBox(height: 12),
+                                    Row(children: [
+                                      const Icon(Icons.location_on_outlined, size: 17, color: Colors.grey),
+                                      const SizedBox(width: 5),
+                                      Expanded(child: Text(location, style: const TextStyle(color: Colors.black54))),
+                                    ]),
+                                  ],
+                                  if (row['bio'] != null && row['bio'].toString().trim().isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    Text(row['bio'].toString(), maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.45)),
+                                  ],
+                                  if (experience != null) ...[
+                                    const SizedBox(height: 10),
+                                    Text(fr ? '$experience ans d’expérience' : 'خبرة $experience سنوات', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      );
+                    },
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MessageState extends StatelessWidget {
+  const _MessageState({required this.message, this.actionLabel, this.onAction});
+
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE8E3D8)),
+        ),
+        child: Column(
+          children: [
+            const Icon(Icons.search_off_rounded, color: Color(0xFF0E5A41), size: 34),
+            const SizedBox(height: 10),
+            Text(message, textAlign: TextAlign.center, style: const TextStyle(height: 1.5)),
+            if (onAction != null) ...[
+              const SizedBox(height: 12),
+              OutlinedButton(onPressed: onAction, child: Text(actionLabel ?? 'إعادة المحاولة')),
+            ],
+          ],
+        ),
+      );
+}
