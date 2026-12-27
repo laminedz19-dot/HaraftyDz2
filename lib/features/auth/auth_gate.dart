@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
 import '../home/customer_directory_screen.dart';
+import '../home/artisan_profile_screen.dart';
 import '../home/role_home_screen.dart';
 import 'password_recovery_screen.dart';
 import 'sign_in_screen.dart';
@@ -94,6 +95,14 @@ class _AuthGateState extends State<AuthGate> {
         final role = snapshot.data!;
         if (role == 'customer') {
           return CustomerDirectoryScreen(onLocaleChanged: widget.onLocaleChanged);
+        }
+        if (role == 'artisan') {
+          return ArtisanProfileScreen(
+            displayName: user.userMetadata?['full_name']?.toString() ??
+                user.email ??
+                'حرفي حرفتي',
+            onLocaleChanged: widget.onLocaleChanged,
+          );
         }
         return RoleHomeScreen(
           role: role,
