@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
+import 'artisan_details_screen.dart';
 
 class CustomerDirectoryScreen extends StatefulWidget {
   const CustomerDirectoryScreen({super.key, required this.onLocaleChanged});
@@ -47,7 +48,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
   Future<List<dynamic>> _loadArtisans() async {
     var query = _client
         .from('artisan_profiles')
-        .select('user_id,bio,experience_years,is_available,profiles!inner(display_name,phone),categories(name_ar,name_fr),wilayas(name_ar,name_fr),communes(name_ar,name_fr)')
+        .select('user_id,bio,experience_years,is_available,verified_at,profiles!inner(display_name,phone),categories(name_ar,name_fr),wilayas(name_ar,name_fr),communes(name_ar,name_fr)')
         .eq('is_available', true);
     if (_wilayaId != null) query = query.eq('wilaya_id', _wilayaId!);
     if (_categoryId != null) query = query.eq('category_id', _categoryId!);
@@ -280,7 +281,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                                           ],
                                         ),
                                       ),
-                                      const Icon(Icons.verified_outlined, color: Color(0xFF0E5A41)),
+                                      if (row['verified_at'] != null) const Icon(Icons.verified_rounded, color: Color(0xFF0E5A41)),
                                     ],
                                   ),
                                   if (location.isNotEmpty) ...[
@@ -299,6 +300,26 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                                     const SizedBox(height: 10),
                                     Text(fr ? '$experience ans d’expérience' : 'خبرة $experience سنوات', style: const TextStyle(color: Colors.black54, fontSize: 12)),
                                   ],
+                                  const SizedBox(height: 14),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: FilledButton.icon(
+                                      onPressed: () => Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) => ArtisanDetailsScreen(
+                                            artisanId: row['user_id'].toString(),
+                                            artisanName: profile['display_name']?.toString() ?? (fr ? 'Artisan' : 'حرفي'),
+                                            categoryName: _name(category, fr),
+                                            location: location,
+                                            onLocaleChanged: widget.onLocaleChanged,
+                                          ),
+                                        ),
+                                      ),
+                                      icon: const Icon(Icons.storefront_outlined),
+                                      label: Text(fr ? 'View services and request' : 'عرض الخدمات وطلب خدمة'),
+                                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
