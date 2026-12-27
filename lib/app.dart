@@ -112,30 +112,30 @@ class _ConfigurationScreen extends StatelessWidget {
   const _ConfigurationScreen();
 
   @override
-  Widget build(BuildContext context) => Directionality(
+  Widget build(BuildContext context) => const Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
           body: Center(
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.handyman_outlined,
                     size: 64,
                     color: Color(0xFF0E5A41),
                   ),
-                  const SizedBox(height: 16),
-                  const Text(
+                  SizedBox(height: 16),
+                  Text(
                     'حرفتي DZ',
                     style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  const Text(
+                  SizedBox(height: 12),
+                  Text(
                     'التطبيق غير جاهز حالياً. يرجى المحاولة لاحقاً أو التواصل مع الدعم.',
                     textAlign: TextAlign.center,
                   ),
