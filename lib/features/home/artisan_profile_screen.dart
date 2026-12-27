@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
 import 'artisan_services_screen.dart';
+import 'artisan_requests_screen.dart';
 
 class ArtisanProfileScreen extends StatefulWidget {
   const ArtisanProfileScreen({
@@ -232,6 +233,14 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                     )),
                     icon: const Icon(Icons.home_repair_service_outlined),
                     label: Text(fr ? 'Gérer mes services' : 'إدارة خدماتي'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => ArtisanRequestsScreen(onLocaleChanged: widget.onLocaleChanged),
+                    )),
+                    icon: const Icon(Icons.inbox_outlined),
+                    label: Text(fr ? 'Demandes reçues' : 'الطلبات الواردة'),
                   ),
                   const SizedBox(height: 12),
                   SizedBox(
