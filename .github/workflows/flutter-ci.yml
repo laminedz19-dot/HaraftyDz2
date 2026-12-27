@@ -112,6 +112,15 @@ jobs:
               })
 
           tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          verified = ET.parse(manifest).getroot().find("application")
+          values = [
+              (item.get(ns + "name"), item.get(ns + "value"))
+              for item in verified.findall("meta-data")
+          ]
+          print("ANDROID MANIFEST:", manifest.read_text())
+          print("ANDROID EMBEDDING METADATA:", values)
+          if ("flutterEmbedding", "2") not in values:
+              raise SystemExit("Android embedding v2 metadata was not written correctly")
           print("Password recovery deep link configured.")
           PY
 
