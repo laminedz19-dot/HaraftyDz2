@@ -79,6 +79,29 @@ jobs:
               + '\\n        <meta-data android:name="flutterEmbedding" android:value="2" />'
               + source[application_end + 1:]
           )
+
+          # Register the app's password-recovery callback on MainActivity.
+          scheme = "dz.harafty.haraftydz2"
+          host = "reset-password"
+          if f'android:scheme="{scheme}"' not in source:
+              main_activity_marker = 'android:name=".MainActivity"'
+              marker_position = source.find(main_activity_marker)
+              if marker_position < 0:
+                  raise SystemExit("Generated MainActivity declaration was not found")
+              activity_start = source.rfind("<activity", 0, marker_position)
+              activity_end = source.find("</activity>", marker_position)
+              if activity_start < 0 or activity_end < 0:
+                  raise SystemExit("Could not locate the MainActivity XML block")
+              deep_link_filter = f'''
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <category android:name="android.intent.category.BROWSABLE" />
+                      <data android:scheme="{scheme}" android:host="{host}" />
+                  </intent-filter>
+              '''
+              source = source[:activity_end] + deep_link_filter + source[activity_end:]
+
           path.write_text(source)
           print(source)
           if 'android:name="flutterEmbedding" android:value="2"' not in source:
@@ -91,7 +114,9 @@ jobs:
           grep -n -A85 'AndroidEmbeddingVersionResult computeEmbeddingVersion' "$FLUTTER_PROJECT_FILE" | head -90 || true
           grep -n 'flutterEmbedding' "$MANIFEST"
           grep -n 'io.flutter.app.FlutterApplication' "$MANIFEST" && exit 1 || true
-          echo "Password recovery deep link retained."
+          grep -n 'android:scheme="dz.harafty.haraftydz2"' "$MANIFEST"
+          grep -n 'android:host="reset-password"' "$MANIFEST"
+          echo "Android password recovery deep link configured and verified."
           
       - name: Install dependencies
         run: flutter pub get
