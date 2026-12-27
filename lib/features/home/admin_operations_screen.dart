@@ -416,6 +416,53 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
               },
             ),
             _asyncList(
+              future: _deletionsFuture,
+              emptyText: fr ? 'No account deletion requests.' : 'لا توجد طلبات حذف حساب.',
+              itemBuilder: (row) {
+                final status = row['status']?.toString() ?? '';
+                final id = row['id'].toString();
+                final pending = status == 'requested';
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(15),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Expanded(child: Text(fr ? 'Request #${_shortId(id)}' : 'طلب حذف #${_shortId(id)}',
+                            style: const TextStyle(fontWeight: FontWeight.bold))),
+                        Chip(label: Text(status)),
+                      ]),
+                      Text(fr ? 'Account: ${_shortId(row['user_id'])}' : 'الحساب: ${_shortId(row['user_id'])}'),
+                      if ((row['reason'] ?? '').toString().trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(row['reason'].toString()),
+                      ],
+                      if (_date(row['created_at']).isNotEmpty)
+                        Text(_date(row['created_at']), style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                      if ((row['admin_note'] ?? '').toString().trim().isNotEmpty)
+                        Text(fr ? 'Admin note: ${row['admin_note']}' : 'ملاحظة المشرف: ${row['admin_note']}'),
+                      if (pending) ...[
+                        const SizedBox(height: 12),
+                        Row(children: [
+                          Expanded(child: OutlinedButton(
+                            onPressed: _updatingId == id ? null : () => _reviewDeletion(row, approve: false),
+                            child: Text(fr ? 'Reject' : 'رفض'),
+                          )),
+                          const SizedBox(width: 8),
+                          Expanded(child: FilledButton(
+                            onPressed: _updatingId == id ? null : () => _reviewDeletion(row, approve: true),
+                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                            child: Text(fr ? 'Approve' : 'موافقة'),
+                          )),
+                        ]),
+                        if (_updatingId == id) const LinearProgressIndicator(),
+                      ],
+                    ]),
+                  ),
+                );
+              },
+            ),
+            _asyncList(
               future: _verificationFuture,
               emptyText: fr ? 'No verification requests.' : 'لا توجد طلبات توثيق.',
               itemBuilder: (row) {
@@ -453,53 +500,6 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
                           const SizedBox(width: 8),
                           Expanded(child: FilledButton(
                             onPressed: _updatingId == id ? null : () => _reviewVerification(row, approve: true),
-                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
-                            child: Text(fr ? 'Approve' : 'موافقة'),
-                          )),
-                        ]),
-                        if (_updatingId == id) const LinearProgressIndicator(),
-                      ],
-                    ]),
-                  ),
-                );
-              },
-            ),
-            _asyncList(
-              future: _deletionsFuture,
-              emptyText: fr ? 'No account deletion requests.' : 'لا توجد طلبات حذف حساب.',
-              itemBuilder: (row) {
-                final status = row['status']?.toString() ?? '';
-                final id = row['id'].toString();
-                final pending = status == 'requested';
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: Padding(
-                    padding: const EdgeInsets.all(15),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Expanded(child: Text(fr ? 'Request #${_shortId(id)}' : 'طلب حذف #${_shortId(id)}',
-                            style: const TextStyle(fontWeight: FontWeight.bold))),
-                        Chip(label: Text(status)),
-                      ]),
-                      Text(fr ? 'Account: ${_shortId(row['user_id'])}' : 'الحساب: ${_shortId(row['user_id'])}'),
-                      if ((row['reason'] ?? '').toString().trim().isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(row['reason'].toString()),
-                      ],
-                      if (_date(row['created_at']).isNotEmpty)
-                        Text(_date(row['created_at']), style: const TextStyle(color: Colors.black54, fontSize: 12)),
-                      if ((row['admin_note'] ?? '').toString().trim().isNotEmpty)
-                        Text(fr ? 'Admin note: ${row['admin_note']}' : 'ملاحظة المشرف: ${row['admin_note']}'),
-                      if (pending) ...[
-                        const SizedBox(height: 12),
-                        Row(children: [
-                          Expanded(child: OutlinedButton(
-                            onPressed: _updatingId == id ? null : () => _reviewDeletion(row, approve: false),
-                            child: Text(fr ? 'Reject' : 'رفض'),
-                          )),
-                          const SizedBox(width: 8),
-                          Expanded(child: FilledButton(
-                            onPressed: _updatingId == id ? null : () => _reviewDeletion(row, approve: true),
                             style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
                             child: Text(fr ? 'Approve' : 'موافقة'),
                           )),
