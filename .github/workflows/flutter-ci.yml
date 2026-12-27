@@ -107,6 +107,12 @@ jobs:
             "$HOME/.pub-cache/hosted" android 2>/dev/null || true
           echo "Resolved Flutter plugin dependencies:"
           flutter pub deps --style=compact
+      - name: Inspect legacy Flutter plugin metadata
+        run: |
+          echo "Scanning resolved packages for legacy Android plugin declarations..."
+          grep -RIn --include='pubspec.yaml' -E '^[[:space:]]*androidPackage:|^[[:space:]]*android_package:' "$HOME/.pub-cache/hosted" 2>/dev/null || true
+          echo "Scanning generated plugin registrant and metadata..."
+          grep -RInE --include='*.java' --include='*.kt' --include='*.xml' --include='*.json' 'io\\.flutter\\.app\\.|PluginRegistry\\.Registrar|flutterEmbedding.{0,20}1' android .dart_tool 2>/dev/null || true
       - name: Configure Android release signing
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
