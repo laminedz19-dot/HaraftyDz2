@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
 import 'artisan_details_screen.dart';
+import 'customer_requests_screen.dart';
 
 class CustomerDirectoryScreen extends StatefulWidget {
   const CustomerDirectoryScreen({super.key, required this.onLocaleChanged});
@@ -92,6 +93,13 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
           backgroundColor: const Color(0xFF0E5A41),
           foregroundColor: Colors.white,
           actions: [
+            IconButton(
+              tooltip: fr ? 'Mes demandes' : 'طلباتي',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => CustomerRequestsScreen(onLocaleChanged: widget.onLocaleChanged)),
+              ),
+              icon: const Icon(Icons.receipt_long_outlined),
+            ),
             TextButton(
               onPressed: () => widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr')),
               child: Text(fr ? 'العربية' : 'Français', style: const TextStyle(color: Colors.white)),
