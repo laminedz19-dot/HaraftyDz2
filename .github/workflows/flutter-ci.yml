@@ -35,8 +35,11 @@ jobs:
       - name: Generate fresh native platform projects
         run: |
           set -euo pipefail
-          rm -rf android ios
-          flutter create --overwrite --platforms=android,ios --org dz.harafty --project-name haraftydz2 .
+          rm -rf android ios /tmp/harafty-platform
+          mkdir -p /tmp/harafty-platform
+          flutter create --platforms=android,ios --org dz.harafty --project-name haraftydz2 /tmp/harafty-platform
+          cp -R /tmp/harafty-platform/android ./android
+          cp -R /tmp/harafty-platform/ios ./ios
           echo '---- Generated Android entry points ----'
           find android/app/src/main -maxdepth 5 -type f -print
           echo '---- Verify Android embedding ----'
