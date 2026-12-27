@@ -44,7 +44,7 @@ class _AdminHomeState extends State<AdminHome> {
         future: _metrics,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-          if (snapshot.hasError) return Center(child: Text(snapshot.error.toString()));
+          if (snapshot.hasError) return Center(child: Text('تعذّر تحميل البيانات. حاول مجدداً.'));
           final data = snapshot.data ?? {};
           return ListView(
             padding: const EdgeInsets.all(16),
