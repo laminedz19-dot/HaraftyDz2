@@ -35,6 +35,18 @@ jobs:
           tree = ET.parse(manifest)
           android = "{http://schemas.android.com/apk/res/android}"
           app = tree.getroot().find("application")
+          if app is None:
+              raise SystemExit("Android application element is missing")
+          # Enforce Flutter Android embedding v2 in the generated manifest.
+          app.set(android + "name", "${applicationName}")
+          for meta in list(app.findall("meta-data")):
+              if meta.get(android + "name") == "io.flutter.app.android.SplashScreenUntilFirstFrame":
+                  app.remove(meta)
+          embedding = next((meta for meta in app.findall("meta-data") if meta.get(android + "name") == "flutterEmbedding"), None)
+          if embedding is None:
+              embedding = ET.SubElement(app, "meta-data")
+          embedding.set(android + "name", "flutterEmbedding")
+          embedding.set(android + "value", "2")
           activity = next((item for item in app.findall("activity") if item.get(android + "name") == ".MainActivity"), None)
           if activity is None:
               raise SystemExit("MainActivity not found in generated Android manifest")
@@ -45,6 +57,10 @@ jobs:
               ET.SubElement(intent, "category", {android + "name": "android.intent.category.BROWSABLE"})
               ET.SubElement(intent, "data", {android + "scheme": scheme, android + "host": "reset-password"})
               tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          manifest_text = manifest.read_text(encoding="utf-8")
+          if "io.flutter.app.FlutterApplication" in manifest_text or 'android:value="1"' in manifest_text:
+              raise SystemExit("Legacy Flutter Android embedding remains in manifest")
+          print("Android manifest normalized to Flutter embedding v2.")
 
           info = Path("ios/Runner/Info.plist")
           with info.open("rb") as stream:
@@ -215,6 +231,18 @@ jobs:
           tree = ET.parse(manifest)
           android = "{http://schemas.android.com/apk/res/android}"
           app = tree.getroot().find("application")
+          if app is None:
+              raise SystemExit("Android application element is missing")
+          # Enforce Flutter Android embedding v2 in the generated manifest.
+          app.set(android + "name", "${applicationName}")
+          for meta in list(app.findall("meta-data")):
+              if meta.get(android + "name") == "io.flutter.app.android.SplashScreenUntilFirstFrame":
+                  app.remove(meta)
+          embedding = next((meta for meta in app.findall("meta-data") if meta.get(android + "name") == "flutterEmbedding"), None)
+          if embedding is None:
+              embedding = ET.SubElement(app, "meta-data")
+          embedding.set(android + "name", "flutterEmbedding")
+          embedding.set(android + "value", "2")
           activity = next((item for item in app.findall("activity") if item.get(android + "name") == ".MainActivity"), None)
           if activity is None:
               raise SystemExit("MainActivity not found in generated Android manifest")
@@ -225,6 +253,10 @@ jobs:
               ET.SubElement(intent, "category", {android + "name": "android.intent.category.BROWSABLE"})
               ET.SubElement(intent, "data", {android + "scheme": scheme, android + "host": "reset-password"})
               tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          manifest_text = manifest.read_text(encoding="utf-8")
+          if "io.flutter.app.FlutterApplication" in manifest_text or 'android:value="1"' in manifest_text:
+              raise SystemExit("Legacy Flutter Android embedding remains in manifest")
+          print("Android manifest normalized to Flutter embedding v2.")
 
           info = Path("ios/Runner/Info.plist")
           with info.open("rb") as stream:
