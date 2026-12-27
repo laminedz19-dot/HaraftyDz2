@@ -17,7 +17,7 @@ class CustomerHome extends StatelessWidget {
       onRoleChanged();
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذّر إتمام العملية. تحقق من اتصالك وحاول مجدداً.')));
       }
     }
   }
