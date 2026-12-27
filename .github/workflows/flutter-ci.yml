@@ -33,7 +33,18 @@ jobs:
           cache: true
 
       - name: Generate fresh native platform projects
-        run: flutter create --platforms=android,ios --org dz.harafty --project-name haraftydz2 .
+        run: |
+          set -euo pipefail
+          rm -rf android ios
+          flutter create --overwrite --platforms=android,ios --org dz.harafty --project-name haraftydz2 .
+          echo '---- Generated Android entry points ----'
+          find android/app/src/main -maxdepth 5 -type f -print
+          echo '---- Verify Android embedding ----'
+          if grep -RniE 'io\\.flutter\\.app\\.(FlutterActivity|FlutterApplication)|android:name="io\\.flutter\\.app' android/app/src/main; then
+            echo 'Legacy Android v1 embedding reference found in generated project.'
+            exit 1
+          fi
+          grep -RniE 'FlutterActivity|FlutterApplication' android/app/src/main || true
 
       - name: Configure Android password recovery deep link
         run: |
