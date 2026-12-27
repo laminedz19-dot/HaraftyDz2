@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
+import 'artisan_services_screen.dart';
 
 class ArtisanProfileScreen extends StatefulWidget {
   const ArtisanProfileScreen({
@@ -223,6 +224,14 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                     activeColor: const Color(0xFF0E5A41),
                     title: Text(fr ? 'Disponible pour de nouvelles demandes' : 'متاح لاستقبال طلبات جديدة'),
                     onChanged: (value) => setState(() => _available = value),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => ArtisanServicesScreen(onLocaleChanged: widget.onLocaleChanged),
+                    )),
+                    icon: const Icon(Icons.home_repair_service_outlined),
+                    label: Text(fr ? 'Gérer mes services' : 'إدارة خدماتي'),
                   ),
                   const SizedBox(height: 12),
                   SizedBox(
