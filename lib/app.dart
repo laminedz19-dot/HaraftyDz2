@@ -1,5 +1,4 @@
-import 'package:material_ui/material_ui.dart' hide GlobalMaterialLocalizations;
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'core/app_config.dart';
 import 'features/auth/auth_gate.dart';
@@ -121,15 +120,22 @@ class _ConfigurationScreen extends StatelessWidget {
               padding: const EdgeInsets.all(24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                children: const [
-                  Icon(Icons.handyman_outlined, size: 64,
-                      color: Color(0xFF0E5A41)),
-                  SizedBox(height: 16),
-                  Text('حرفتي DZ',
-                      style: TextStyle(
-                          fontSize: 26, fontWeight: FontWeight.bold)),
-                  SizedBox(height: 12),
-                  Text(
+                children: [
+                  const Icon(
+                    Icons.handyman_outlined,
+                    size: 64,
+                    color: Color(0xFF0E5A41),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'حرفتي DZ',
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
                     'التطبيق غير جاهز حالياً. يرجى المحاولة لاحقاً أو التواصل مع الدعم.',
                     textAlign: TextAlign.center,
                   ),
