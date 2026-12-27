@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_text.dart';
 
@@ -37,7 +38,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
 
   Future<List<dynamic>> _loadSubscriptions() async => await _client
       .from('artisan_subscriptions')
-      .select('id,artisan_id,plan_id,duration_months,price_dzd,transaction_number,payment_method,status,rejection_reason,created_at,subscription_plans(name_ar,name_fr)')
+      .select('id,artisan_id,plan_id,duration_months,price_dzd,transaction_number,payment_method,receipt_path,status,rejection_reason,created_at,subscription_plans(name_ar,name_fr)')
       .order('created_at', ascending: false)
       .limit(100);
 
@@ -90,6 +91,32 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
     controller.dispose();
     if (required && (result == null || result.trim().isEmpty)) return null;
     return result;
+  }
+
+  Future<void> _openReceipt(Map<String, dynamic> row) async {
+    final path = row['receipt_path']?.toString().trim() ?? '';
+    if (path.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_fr ? 'Receipt file is unavailable.' : 'ملف وصل الدفع غير متاح.'),
+      ));
+      return;
+    }
+    try {
+      final url = await _client.storage
+          .from('subscription-receipts')
+          .createSignedUrl(path, 300);
+      final opened = await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened) throw StateError('Unable to open receipt.');
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr ? 'Unable to open the payment receipt.' : 'تعذّر فتح وصل الدفع. تحقق من صلاحيات الوصول.'),
+        ));
+      }
+    }
   }
 
   Future<void> _reviewSubscription(
@@ -298,6 +325,15 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
                           : 'طريقة الدفع: ${row['payment_method']} · رقم العملية: ${row['transaction_number']}'),
                       if (_date(row['created_at']).isNotEmpty)
                         Text(_date(row['created_at']), style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: OutlinedButton.icon(
+                          onPressed: _updatingId == id ? null : () => _openReceipt(row),
+                          icon: const Icon(Icons.receipt_long_outlined),
+                          label: Text(_fr ? 'View payment receipt' : 'عرض وصل الدفع'),
+                        ),
+                      ),
                       if (status == 'pending_review') ...[
                         const SizedBox(height: 12),
                         Row(children: [
