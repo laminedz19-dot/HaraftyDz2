@@ -22,17 +22,16 @@ jobs:
           channel: stable
           cache: true
       - name: Generate platform folders
-        run: flutter create . --platforms=android,ios --project-name haraftydz2 --org dz.harafty
+        run: flutter create --overwrite . --platforms=android,ios --project-name haraftydz2 --org dz.harafty
       - name: Configure password recovery deep links
         run: |
           python3 - <<'PY'
           import plistlib
           import xml.etree.ElementTree as ET
           from pathlib import Path
-          import re
 
           scheme = "dz.harafty.haraftydz2"
-          android_ns = "{http://schemas.android.com/apk/res/android}"
+          ns = "{http://schemas.android.com/apk/res/android}"
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           tree = ET.parse(manifest)
           root = tree.getroot()
@@ -40,76 +39,63 @@ jobs:
           if app is None:
               raise SystemExit("Android application element is missing")
 
-          # Remove every reference to the deleted Android v1 embedding.
-          app.set(android_ns + "name", "${applicationName}")
+          app.set(ns + "name", "${applicationName}")
           for meta in list(app.findall("meta-data")):
-              name = meta.get(android_ns + "name", "")
+              name = meta.get(ns + "name", "")
               if name.startswith("io.flutter.app.") or name == "flutterEmbedding":
                   app.remove(meta)
           ET.SubElement(app, "meta-data", {
-              android_ns + "name": "flutterEmbedding",
-              android_ns + "value": "2",
+              ns + "name": "flutterEmbedding",
+              ns + "value": "2",
           })
 
-          # Keep the app's own launcher activity and eliminate legacy FlutterActivity names.
           activity = next((item for item in app.findall("activity")
-                           if item.get(android_ns + "name", "").endswith("MainActivity")), None)
+                           if item.get(ns + "name", "").endswith("MainActivity")), None)
           if activity is None:
-              activity = next((item for item in app.findall("activity")
-                               if item.get(android_ns + "name", "").endswith("FlutterActivity")), None)
-          if activity is None:
-              raise SystemExit("No launcher activity found in generated Android manifest")
-          activity.set(android_ns + "name", ".MainActivity")
-          for intent in activity.findall("intent-filter"):
-              if any(a.get(android_ns + "name") == "android.intent.action.MAIN" for a in intent.findall("action")):
-                  continue
-          if not any(data.get(android_ns + "scheme") == scheme
-                     for intent in activity.findall("intent-filter")
-                     for data in intent.findall("data")):
+              raise SystemExit("Generated MainActivity is missing")
+          activity.set(ns + "name", ".MainActivity")
+
+          has_deep_link = any(
+              data.get(ns + "scheme") == scheme and data.get(ns + "host") == "reset-password"
+              for intent in activity.findall("intent-filter")
+              for data in intent.findall("data")
+          )
+          if not has_deep_link:
               intent = ET.SubElement(activity, "intent-filter")
-              ET.SubElement(intent, "action", {android_ns + "name": "android.intent.action.VIEW"})
-              ET.SubElement(intent, "category", {android_ns + "name": "android.intent.category.DEFAULT"})
-              ET.SubElement(intent, "category", {android_ns + "name": "android.intent.category.BROWSABLE"})
-              ET.SubElement(intent, "data", {android_ns + "scheme": scheme, android_ns + "host": "reset-password"})
+              ET.SubElement(intent, "action", {ns + "name": "android.intent.action.VIEW"})
+              ET.SubElement(intent, "category", {ns + "name": "android.intent.category.DEFAULT"})
+              ET.SubElement(intent, "category", {ns + "name": "android.intent.category.BROWSABLE"})
+              ET.SubElement(intent, "data", {
+                  ns + "scheme": scheme,
+                  ns + "host": "reset-password",
+              })
           tree.write(manifest, encoding="utf-8", xml_declaration=True)
 
-          # Ensure generated MainActivity uses the v2 FlutterActivity API.
+          # Fail early with the exact file if any deleted v1 embedding reference survives.
+          legacy_tokens = ("io.flutter.app.FlutterApplication", "io.flutter.app.FlutterActivity",
+                           "io.flutter.app.android.SplashScreenUntilFirstFrame")
+          for file in Path("android").rglob("*"):
+              if file.is_file() and file.suffix in (".xml", ".kt", ".java", ".gradle", ".kts"):
+                  content = file.read_text(encoding="utf-8", errors="ignore")
+                  if any(token in content for token in legacy_tokens):
+                      raise SystemExit(f"Legacy Android v1 embedding reference in {file}")
           main_files = list(Path("android/app/src/main").rglob("MainActivity.kt")) + list(Path("android/app/src/main").rglob("MainActivity.java"))
           if not main_files:
               raise SystemExit("Generated MainActivity source file is missing")
-          for main_file in main_files:
-              source = main_file.read_text(encoding="utf-8")
-              package_match = re.search(r"(?m)^package\s+([\w.]+)", source)
-              if not package_match:
-                  raise SystemExit(f"Could not determine package for {main_file}")
-              package = package_match.group(1)
-              if main_file.suffix == ".kt":
-                  main_file.write_text(
-                      f"package {package}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n",
-                      encoding="utf-8",
-                  )
-              else:
-                  main_file.write_text(
-                      f"package {package};\n\nimport io.flutter.embedding.android.FlutterActivity;\n\npublic class MainActivity extends FlutterActivity {{}}\n",
-                      encoding="utf-8",
-                  )
-
-          manifest_text = manifest.read_text(encoding="utf-8")
-          activity_text = "\n".join(p.read_text(encoding="utf-8") for p in main_files)
-          forbidden = ("io.flutter.app.FlutterApplication", "io.flutter.app.FlutterActivity",
-                       "io.flutter.app.android.SplashScreenUntilFirstFrame")
-          if any(token in manifest_text + activity_text for token in forbidden):
-              raise SystemExit("Legacy Flutter Android v1 embedding reference remains")
-          print("Android manifest and MainActivity verified for Flutter embedding v2.")
+          for file in main_files:
+              content = file.read_text(encoding="utf-8")
+              if "io.flutter.embedding.android.FlutterActivity" not in content:
+                  raise SystemExit(f"MainActivity is not using Flutter embedding v2: {file}")
 
           info = Path("ios/Runner/Info.plist")
           with info.open("rb") as stream:
               data = plistlib.load(stream)
           urls = data.setdefault("CFBundleURLTypes", [])
           if not any(scheme in item.get("CFBundleURLSchemes", []) for item in urls):
-              urls.append({"CFBundleURLName": "dz.harafty.haraftydz2", "CFBundleURLSchemes": [scheme]})
+              urls.append({"CFBundleURLName": scheme, "CFBundleURLSchemes": [scheme]})
           with info.open("wb") as stream:
               plistlib.dump(data, stream)
+          print("Android embedding v2 and password recovery deep links verified.")
           PY
       - name: Install dependencies
         run: flutter pub get
