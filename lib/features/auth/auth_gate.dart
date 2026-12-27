@@ -6,6 +6,7 @@ import '../admin/admin_home.dart';
 import '../artisan/artisan_home.dart';
 import '../customer/customer_home.dart';
 import 'sign_in_screen.dart';
+import 'password_recovery_screen.dart';
 
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key, required this.onLocaleChanged});
@@ -19,12 +20,19 @@ class _AuthGateState extends State<AuthGate> {
   bool _loading = true;
   String? _role;
   String? _error;
+  bool _passwordRecovery = false;
   SupabaseClient get _client => Supabase.instance.client;
 
   @override
   void initState() {
     super.initState();
-    _subscription = _client.auth.onAuthStateChange.listen((_) => _refresh());
+    _subscription = _client.auth.onAuthStateChange.listen((state) {
+      if (state.event == AuthChangeEvent.passwordRecovery && mounted) {
+        setState(() => _passwordRecovery = true);
+      } else if (state.event == AuthChangeEvent.signedIn || state.event == AuthChangeEvent.signedOut) {
+        _refresh();
+      }
+    });
     _refresh();
   }
 
@@ -35,6 +43,7 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   Future<void> _refresh() async {
+    if (_passwordRecovery) return;
     final user = _client.auth.currentUser;
     if (user == null) {
       if (mounted) {
@@ -56,12 +65,18 @@ class _AuthGateState extends State<AuthGate> {
           : roles.contains('artisan') ? 'artisan' : 'customer';
       if (mounted) setState(() { _role = role; _error = null; _loading = false; });
     } catch (error) {
-      if (mounted) setState(() { _error = error.toString(); _loading = false; });
+      if (mounted) setState(() { _error = 'تعذّر تحميل الحساب. تحقق من اتصال الإنترنت وحاول مجدداً.'; _loading = false; });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_passwordRecovery) {
+      return PasswordRecoveryScreen(onCompleted: () {
+        if (mounted) setState(() => _passwordRecovery = false);
+        _refresh();
+      });
+    }
     if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (_client.auth.currentUser == null) {
       return SignInScreen(onLocaleChanged: widget.onLocaleChanged);
