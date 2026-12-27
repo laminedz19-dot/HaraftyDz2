@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
+import 'admin_reports_screen.dart';
 
 class RoleHomeScreen extends StatefulWidget {
   const RoleHomeScreen({
@@ -188,6 +189,21 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
                       ? 'Les indicateurs sont consultés en lecture seule. Aucune demande ni aucun compte n’est modifié depuis ce tableau.'
                       : 'هذه المؤشرات للعرض فقط؛ لا يتم تعديل الطلبات أو الحسابات من هذه اللوحة.',
                   style: const TextStyle(color: Colors.black54, height: 1.5),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const AdminReportsScreen()),
+                    ),
+                    icon: const Icon(Icons.flag_outlined),
+                    label: Text(fr ? 'Gérer les signalements' : 'مراجعة البلاغات وإدارتها'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF0E5A41),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
                 ),
               ] else ...[
                 _InfoCard(
