@@ -149,7 +149,7 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
                     _message(fr ? 'Service enregistré.' : 'تم حفظ الخدمة.');
                   }
                 } catch (error) {
-                  if (mounted) _message(error.toString(), error: true);
+                  if (mounted) _message('تعذّرت العملية. حاول مجدداً.', error: true);
                   setDialogState(() => saving = false);
                 }
               },
@@ -201,7 +201,7 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
         _message(fr ? 'Service supprimé.' : 'تم حذف الخدمة.');
       }
     } catch (error) {
-      if (mounted) _message(error.toString(), error: true);
+      if (mounted) _message('تعذّرت العملية. حاول مجدداً.', error: true);
     }
   }
 
@@ -237,7 +237,7 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(snapshot.error.toString(), textAlign: TextAlign.center),
+                    Text('تعذّر تحميل الخدمات. حاول مجدداً.', textAlign: TextAlign.center),
                     const SizedBox(height: 12),
                     OutlinedButton(
                       onPressed: () => setState(_refresh),
