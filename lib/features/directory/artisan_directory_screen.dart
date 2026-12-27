@@ -42,7 +42,7 @@ class _ArtisanDirectoryScreenState extends State<ArtisanDirectoryScreen> {
         await _searchArtisans();
       }
     } catch (error) {
-      if (mounted) setState(() { _error = error.toString(); _loading = false; });
+      if (mounted) setState(() { _error = 'تعذّر تحميل قائمة الحرفيين. حاول مجدداً.'; _loading = false; });
     }
   }
 
@@ -54,7 +54,7 @@ class _ArtisanDirectoryScreenState extends State<ArtisanDirectoryScreen> {
           .eq('wilaya_id', value).eq('is_active', true).order('name_ar');
         if (mounted) setState(() => _communes = List<Map<String, dynamic>>.from(rows));
       } catch (error) {
-        if (mounted) setState(() => _error = error.toString());
+        if (mounted) setState(() => _error = 'تعذّر تحميل قائمة الحرفيين. حاول مجدداً.');
       }
     }
     await _searchArtisans();
@@ -71,7 +71,7 @@ class _ArtisanDirectoryScreenState extends State<ArtisanDirectoryScreen> {
       final rows = await query.order('display_name').limit(50);
       if (mounted) setState(() { _artisans = List<Map<String, dynamic>>.from(rows); _loading = false; });
     } catch (error) {
-      if (mounted) setState(() { _error = error.toString(); _loading = false; });
+      if (mounted) setState(() { _error = 'تعذّر تحميل قائمة الحرفيين. حاول مجدداً.'; _loading = false; });
     }
   }
 
