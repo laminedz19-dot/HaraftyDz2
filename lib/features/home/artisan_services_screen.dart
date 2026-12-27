@@ -50,12 +50,12 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
     final min = TextEditingController(text: service?['price_min']?.toString() ?? '');
     final max = TextEditingController(text: service?['price_max']?.toString() ?? '');
     final formKey = GlobalKey<FormState>();
+    var saving = false;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
-        var saving = false;
         return Padding(
           padding: EdgeInsets.only(left: 20, right: 20, top: 20, bottom: MediaQuery.of(context).viewInsets.bottom + 20),
           child: Form(
