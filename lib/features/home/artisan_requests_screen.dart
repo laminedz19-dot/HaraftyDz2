@@ -100,6 +100,7 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
                       _filterChip(fr ? 'En attente' : 'قيد الانتظار', 'pending'),
                       _filterChip(fr ? 'Acceptées' : 'مقبولة', 'accepted'),
                       _filterChip(fr ? 'Refusées' : 'مرفوضة', 'rejected'),
+                      _filterChip(fr ? 'Terminées' : 'مكتملة', 'completed'),
                     ]),
                   ),
                 ),
@@ -150,6 +151,17 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
                                           style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
                                         )),
                                       ]),
+                                    ] else if (status == 'accepted') ...[
+                                      const SizedBox(height: 14),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: FilledButton.icon(
+                                          onPressed: _updating ? null : () => _changeStatus(request, 'completed'),
+                                          icon: const Icon(Icons.task_alt_rounded),
+                                          label: Text(fr ? 'Marquer comme terminée' : 'تأكيد إتمام الخدمة'),
+                                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                                        ),
+                                      ),
                                     ],
                                   ]),
                                 ),
