@@ -17,7 +17,7 @@ class _HaraftyAppState extends State<HaraftyApp> {
   @override
   void initState() {
     super.initState();
-    Future<void>.delayed(const Duration(milliseconds: 1800), () {
+    Future<void>.delayed(const Duration(seconds: 3), () {
       if (mounted) setState(() => _showSplash = false);
     });
   }
