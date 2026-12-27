@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
 
-class RoleHomeScreen extends StatelessWidget {
+class RoleHomeScreen extends StatefulWidget {
   const RoleHomeScreen({
     super.key,
     required this.role,
@@ -15,41 +15,54 @@ class RoleHomeScreen extends StatelessWidget {
   final String displayName;
   final ValueChanged<Locale> onLocaleChanged;
 
-  String _title(bool fr) => switch (role) {
-        'admin' => fr ? 'Administration' : 'فضاء المشرف',
-        'moderator' => fr ? 'Modération' : 'فضاء المراقب',
-        'artisan' => fr ? 'Espace artisan' : 'فضاء الحرفي',
-        _ => fr ? 'Espace client' : 'فضاء الزبون',
-      };
+  @override
+  State<RoleHomeScreen> createState() => _RoleHomeScreenState();
+}
 
-  String _description(bool fr) => switch (role) {
-        'admin' => fr
-            ? 'Gérez la plateforme et suivez son activité.'
-            : 'إدارة المنصة ومتابعة نشاطها.',
-        'moderator' => fr
-            ? 'Suivez les contenus et les demandes à modérer.'
-            : 'متابعة المحتوى والطلبات التي تحتاج إلى مراجعة.',
-        'artisan' => fr
-            ? 'Préparez votre profil professionnel et vos services.'
-            : 'إعداد ملفك المهني وخدماتك وعرض أعمالك.',
-        _ => fr
-            ? 'Découvrez les artisans et les services disponibles près de chez vous.'
-            : 'اكتشف الحرفيين والخدمات المتاحة بالقرب منك.',
-      };
+class _RoleHomeScreenState extends State<RoleHomeScreen> {
+  late Future<Map<String, int>> _overview;
 
-  IconData _icon() => switch (role) {
-        'admin' => Icons.admin_panel_settings_outlined,
-        'moderator' => Icons.fact_check_outlined,
-        'artisan' => Icons.handyman_outlined,
-        _ => Icons.search_rounded,
+  bool get _fr => AppText.isFrench(context);
+  bool get _isAdmin => widget.role == 'admin';
+
+  @override
+  void initState() {
+    super.initState();
+    _overview = _loadOverview();
+  }
+
+  Future<Map<String, int>> _loadOverview() async {
+    if (!_isAdmin) return const {};
+    final db = Supabase.instance.client;
+    final results = await Future.wait([
+      db.from('profiles').select('id'),
+      db.from('artisan_profiles').select('user_id'),
+      db.from('artisan_subscriptions').select('id').eq('status', 'pending_review'),
+      db.from('artisan_verification_requests').select('id').eq('status', 'pending'),
+      db.from('reports').select('id').inFilter('status', ['open', 'under_review']),
+      db.from('account_deletion_requests').select('id').eq('status', 'requested'),
+    ]);
+    return {
+      'users': (results[0] as List).length,
+      'artisans': (results[1] as List).length,
+      'subscriptions': (results[2] as List).length,
+      'verification': (results[3] as List).length,
+      'reports': (results[4] as List).length,
+      'deletions': (results[5] as List).length,
+    };
+  }
+
+  String _title() => switch (widget.role) {
+        'admin' => _fr ? 'Administration' : 'فضاء المشرف',
+        'moderator' => _fr ? 'Modération' : 'فضاء المراقب',
+        _ => _fr ? 'Espace utilisateur' : 'فضاء المستخدم',
       };
 
   @override
   Widget build(BuildContext context) {
-    final fr = AppText.isFrench(context);
-    final direction = fr ? TextDirection.ltr : TextDirection.rtl;
+    final fr = _fr;
     return Directionality(
-      textDirection: direction,
+      textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
         backgroundColor: const Color(0xFFF8F6F0),
         appBar: AppBar(
@@ -58,7 +71,7 @@ class RoleHomeScreen extends StatelessWidget {
           foregroundColor: Colors.white,
           actions: [
             TextButton(
-              onPressed: () => onLocaleChanged(
+              onPressed: () => widget.onLocaleChanged(
                 fr ? const Locale('ar') : const Locale('fr'),
               ),
               child: Text(
@@ -66,13 +79,21 @@ class RoleHomeScreen extends StatelessWidget {
                 style: const TextStyle(color: Colors.white),
               ),
             ),
+            IconButton(
+              tooltip: fr ? 'Déconnexion' : 'تسجيل الخروج',
+              onPressed: () => Supabase.instance.client.auth.signOut(),
+              icon: const Icon(Icons.logout_rounded),
+            ),
           ],
         ),
-        body: SafeArea(
+        body: RefreshIndicator(
+          onRefresh: () async {
+            setState(() => _overview = _loadOverview());
+            await _overview;
+          },
           child: ListView(
-            padding: const EdgeInsets.all(22),
+            padding: const EdgeInsets.all(18),
             children: [
-              const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
@@ -86,10 +107,14 @@ class RoleHomeScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(_icon(), color: const Color(0xFFE7B64C), size: 42),
-                    const SizedBox(height: 18),
+                    Icon(
+                      _isAdmin ? Icons.admin_panel_settings_outlined : Icons.fact_check_outlined,
+                      color: const Color(0xFFE7B64C),
+                      size: 42,
+                    ),
+                    const SizedBox(height: 16),
                     Text(
-                      _title(fr),
+                      _title(),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 25,
@@ -98,47 +123,92 @@ class RoleHomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      displayName,
+                      widget.displayName,
                       style: const TextStyle(
                         color: Color(0xFFE7B64C),
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Text(
-                      _description(fr),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        height: 1.6,
-                        fontSize: 14,
-                      ),
+                      _isAdmin
+                          ? (fr ? 'Vue générale de la plateforme et des dossiers nécessitant votre attention.' : 'نظرة عامة على المنصة والملفات التي تحتاج إلى متابعتك.')
+                          : (fr ? 'Votre compte de modération est reconnu. Les outils seront activés selon les autorisations définies.' : 'تم التعرف على حساب المراقبة. ستظهر أدوات المراجعة عند تفعيل صلاحياتها.'),
+                      style: const TextStyle(color: Colors.white, height: 1.6),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 22),
-              _ComingSoonCard(
-                icon: _icon(),
-                title: _title(fr),
-                description: fr
-                    ? 'Votre espace est identifié. Les fonctionnalités de ce profil seront activées dans les prochaines étapes.'
-                    : 'تم تحديد نوع حسابك بنجاح. سيتم تفعيل وظائف هذا الفضاء في المراحل القادمة.',
-              ),
+              if (_isAdmin) ...[
+                Text(
+                  fr ? 'Vue générale' : 'ملخص المنصة',
+                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                FutureBuilder<Map<String, int>>(
+                  future: _overview,
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return _InfoCard(
+                        icon: Icons.cloud_off_outlined,
+                        title: fr ? 'Données indisponibles' : 'تعذّر تحميل الإحصائيات',
+                        value: fr ? 'Vérifiez vos autorisations et réessayez.' : 'تحقق من الصلاحيات والاتصال ثم اسحب للتحديث.',
+                      );
+                    }
+                    if (!snapshot.hasData) {
+                      return const Padding(
+                        padding: EdgeInsets.all(30),
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+                    final data = snapshot.data!;
+                    return GridView.count(
+                      crossAxisCount: 2,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 1.42,
+                      children: [
+                        _StatCard(icon: Icons.people_outline, label: fr ? 'Utilisateurs' : 'المستخدمون', value: data['users']!),
+                        _StatCard(icon: Icons.handyman_outlined, label: fr ? 'Artisans' : 'الحرفيون', value: data['artisans']!),
+                        _StatCard(icon: Icons.receipt_long_outlined, label: fr ? 'Abonnements à vérifier' : 'اشتراكات تنتظر المراجعة', value: data['subscriptions']!),
+                        _StatCard(icon: Icons.verified_user_outlined, label: fr ? 'Vérifications en attente' : 'طلبات توثيق معلقة', value: data['verification']!),
+                        _StatCard(icon: Icons.flag_outlined, label: fr ? 'Signalements ouverts' : 'بلاغات مفتوحة', value: data['reports']!),
+                        _StatCard(icon: Icons.person_remove_outlined, label: fr ? 'Suppressions demandées' : 'طلبات حذف الحساب', value: data['deletions']!),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                const _InfoCard(
+                  icon: Icons.shield_outlined,
+                  title: ' ',
+                  value: '',
+                  hideTitle: true,
+                ),
+                Text(
+                  fr
+                      ? 'Les indicateurs sont consultés en lecture seule. Aucune demande ni aucun compte n’est modifié depuis ce tableau.'
+                      : 'هذه المؤشرات للعرض فقط؛ لا يتم تعديل الطلبات أو الحسابات من هذه اللوحة.',
+                  style: const TextStyle(color: Colors.black54, height: 1.5),
+                ),
+              ] else ...[
+                _InfoCard(
+                  icon: Icons.shield_outlined,
+                  title: fr ? 'Accès de modération' : 'صلاحيات المراقبة',
+                  value: fr
+                      ? 'Les données sensibles restent réservées aux administrateurs. Contactez l’administrateur pour les tâches qui nécessitent un accès supplémentaire.'
+                      : 'تبقى البيانات الحساسة مخصصة للمشرف. تُفعّل مهام المراقبة بعد تحديد الصلاحيات المناسبة.',
+                ),
+              ],
               const SizedBox(height: 18),
               OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).maybePop(),
+                onPressed: () => setState(() => _overview = _loadOverview()),
                 icon: const Icon(Icons.refresh_rounded),
-                label: Text(fr ? 'Actualiser' : 'تحديث'),
-              ),
-              const SizedBox(height: 8),
-              FilledButton.tonalIcon(
-                onPressed: () async {
-                  // Sign out is performed by the authenticated Supabase client.
-                  await _signOut(context);
-                },
-                icon: const Icon(Icons.logout_rounded),
-                label: Text(fr ? 'Se déconnecter' : 'تسجيل الخروج'),
+                label: Text(fr ? 'Actualiser' : 'تحديث البيانات'),
               ),
             ],
           ),
@@ -146,51 +216,72 @@ class RoleHomeScreen extends StatelessWidget {
       ),
     );
   }
-
-  Future<void> _signOut(BuildContext context) async {
-    await Supabase.instance.client.auth.signOut();
-  }
 }
 
-class _ComingSoonCard extends StatelessWidget {
-  const _ComingSoonCard({
-    required this.icon,
-    required this.title,
-    required this.description,
-  });
+class _StatCard extends StatelessWidget {
+  const _StatCard({required this.icon, required this.label, required this.value});
 
   final IconData icon;
-  final String title;
-  final String description;
+  final String label;
+  final int value;
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(17),
           border: Border.all(color: const Color(0xFFE8E3D8)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Icon(icon, color: const Color(0xFF0E5A41)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
+            Icon(icon, color: const Color(0xFF0E5A41), size: 25),
+            Text(
+              value.toString(),
+              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold, color: Color(0xFF0E5A41)),
             ),
-            const SizedBox(height: 12),
-            Text(description, style: const TextStyle(height: 1.5)),
+            Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          ],
+        ),
+      );
+}
+
+class _InfoCard extends StatelessWidget {
+  const _InfoCard({
+    required this.icon,
+    required this.title,
+    required this.value,
+    this.hideTitle = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String value;
+  final bool hideTitle;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: const Color(0xFFE8E3D8)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: const Color(0xFF0E5A41), size: 28),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!hideTitle) Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  if (value.isNotEmpty) Text(value, style: const TextStyle(height: 1.5, color: Colors.black54)),
+                ],
+              ),
+            ),
           ],
         ),
       );
