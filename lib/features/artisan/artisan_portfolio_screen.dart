@@ -118,7 +118,7 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
       if (mounted) setState(_reload);
       _message(fr ? 'Média ajouté à votre portfolio.' : 'تمت إضافة العمل إلى معرضك.');
     } catch (error) {
-      _message(error.toString(), error: true);
+      _message('تعذّرت العملية. تحقق من اتصالك وحاول مجدداً.', error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -168,7 +168,7 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
                 if (mounted) setState(_reload);
               } catch (error) {
-                _message(error.toString(), error: true);
+                _message('تعذّرت العملية. تحقق من اتصالك وحاول مجدداً.', error: true);
               }
             },
             child: Text(fr ? 'Enregistrer' : 'حفظ'),
@@ -214,17 +214,17 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
           await _client.from('artisan_portfolio_items').insert(row);
         } catch (rollbackError) {
           throw StateError(fr
-              ? 'Échec de suppression du fichier et de restauration du média: ' + rollbackError.toString()
-              : 'تعذر حذف الملف واستعادة سجل المعرض: ' + rollbackError.toString());
+              ? 'Impossible de supprimer le fichier. Réessayez.'
+              : 'تعذّر حذف الملف. حاول مجدداً.');
         }
         throw StateError(fr
-            ? 'Fichier non supprimé; l’élément a été restauré. ' + storageError.toString()
-            : 'تعذر حذف الملف؛ تمت استعادة سجل المعرض. ' + storageError.toString());
+            ? 'Suppression impossible. Réessayez.'
+            : 'تعذّر حذف الملف. حاول مجدداً.');
       }
       if (mounted) setState(_reload);
       _message(fr ? 'Média supprimé.' : 'تم حذف العمل.');
     } catch (error) {
-      _message(error.toString(), error: true);
+      _message('تعذّرت العملية. تحقق من اتصالك وحاول مجدداً.', error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -290,7 +290,7 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
           if (snapshot.hasError) {
             return Center(child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text(snapshot.error.toString(), textAlign: TextAlign.center),
+              child: Text('تعذّر تحميل المعرض. حاول مجدداً.', textAlign: TextAlign.center),
             ));
           }
           final items = snapshot.data ?? [];
