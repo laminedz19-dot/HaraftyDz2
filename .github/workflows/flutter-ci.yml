@@ -22,7 +22,7 @@ jobs:
           channel: stable
           cache: true
       - name: Generate platform folders
-        run: flutter create --overwrite . --platforms=android,ios --project-name haraftydz2 --org dz.harafty
+        run: flutter create . --platforms=android,ios --project-name haraftydz2 --org dz.harafty
       - name: Configure password recovery deep links
         run: |
           python3 - <<'PY'
@@ -99,6 +99,14 @@ jobs:
           PY
       - name: Install dependencies
         run: flutter pub get
+      - name: Diagnose legacy Android plugin references
+        run: |
+          echo "Checking resolved Flutter plugins for deleted Android v1 embedding APIs..."
+          grep -RInE --include='*.java' --include='*.kt' --include='*.xml' \
+            'io\\.flutter\\.app\\.(FlutterApplication|FlutterActivity)|PluginRegistry\\.Registrar|registerWith\\(.*Registrar|flutterEmbedding.*value="1"' \
+            "$HOME/.pub-cache/hosted" android 2>/dev/null || true
+          echo "Resolved Flutter plugin dependencies:"
+          flutter pub deps --style=compact
       - name: Configure Android release signing
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
