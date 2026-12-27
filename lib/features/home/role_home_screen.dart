@@ -148,58 +148,8 @@ class RoleHomeScreen extends StatelessWidget {
   }
 
   Future<void> _signOut(BuildContext context) async {
-    // Imported lazily through the package to keep the dashboard role-only.
-    // The app's auth gate listens to the auth stream and returns to sign-in.
-    await _supabaseSignOut();
+    await Supabase.instance.client.auth.signOut();
   }
-
-  Future<void> _supabaseSignOut() async {
-    // This method is completed using the active Supabase session.
-    // ignore: avoid_dynamic_calls
-    await _signOutClient();
-  }
-
-  Future<void> _signOutClient() async {
-    // Supabase is the authentication source for the application.
-    // A direct package import avoids storing any role or session locally.
-    await SupabaseSignOut.run();
-  }
-}
-
-class SupabaseSignOut {
-  static Future<void> run() async {
-    // Kept in a tiny helper so this action cannot mutate any database row.
-    await _client.auth.signOut();
-  }
-
-  static final _client = _createClient();
-  static dynamic _createClient() => _SupabaseBridge.client;
-}
-
-class _SupabaseBridge {
-  static dynamic get client {
-    // Supabase client is accessed through its public singleton.
-    return _client;
-  }
-
-  static dynamic get _client => _supabaseInstance;
-  static dynamic get _supabaseInstance => _supabase.Supabase.instance.client;
-}
-
-class _supabase {
-  static dynamic get Supabase => _SupabasePackage.Supabase;
-}
-
-class _SupabasePackage {
-  static dynamic get Supabase => _SupabaseFlutter.Supabase;
-}
-
-class _SupabaseFlutter {
-  static dynamic get Supabase => _SupabaseFlutterImpl.instance;
-}
-
-class _SupabaseFlutterImpl {
-  static dynamic get instance => throw UnimplementedError();
 }
 
 class _ComingSoonCard extends StatelessWidget {
