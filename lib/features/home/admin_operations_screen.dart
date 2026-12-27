@@ -18,6 +18,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
   final _client = Supabase.instance.client;
   late Future<List<dynamic>> _subscriptionsFuture;
   late Future<List<dynamic>> _deletionsFuture;
+  late Future<List<dynamic>> _verificationFuture;
   late final TabController _tabs;
   String? _updatingId;
 
@@ -26,7 +27,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
+    _tabs = TabController(length: 3, vsync: this);
     _refresh();
   }
 
@@ -48,9 +49,16 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
       .order('created_at', ascending: false)
       .limit(100);
 
+  Future<List<dynamic>> _loadVerifications() async => await _client
+      .from('artisan_verification_requests')
+      .select('id,artisan_id,status,documents,reviewer_note,created_at')
+      .order('created_at', ascending: false)
+      .limit(100);
+
   void _refresh() {
     _subscriptionsFuture = _loadSubscriptions();
     _deletionsFuture = _loadDeletions();
+    _verificationFuture = _loadVerifications();
   }
 
   Future<String?> _askText({
@@ -210,6 +218,55 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
     }
   }
 
+  Future<void> _reviewVerification(
+    Map<String, dynamic> row, {
+    required bool approve,
+  }) async {
+    final id = row['id'].toString();
+    final note = await _askText(
+      title: approve
+          ? (_fr ? 'Approve verification request' : 'الموافقة على طلب التوثيق')
+          : (_fr ? 'Reject verification request' : 'رفض طلب التوثيق'),
+      label: approve
+          ? (_fr ? 'Reviewer note (optional)' : 'ملاحظة المراجعة (اختيارية)')
+          : (_fr ? 'Reason for rejection (required)' : 'سبب الرفض (إجباري)'),
+      confirm: _fr ? 'Save decision' : 'حفظ القرار',
+      required: !approve,
+    );
+    if (note == null || (!approve && note.trim().isEmpty)) return;
+    setState(() => _updatingId = id);
+    try {
+      final result = await _client
+          .from('artisan_verification_requests')
+          .update({
+            'status': approve ? 'approved' : 'rejected',
+            'reviewer_note': note.isEmpty ? null : note,
+            'reviewed_by': _client.auth.currentUser!.id,
+            'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', id)
+          .eq('status', 'pending')
+          .select('id');
+      if (result.isEmpty) throw StateError('Verification request was already reviewed.');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(approve
+              ? (_fr ? 'Verification request approved.' : 'تم قبول طلب التوثيق.')
+              : (_fr ? 'Verification request rejected.' : 'تم رفض طلب التوثيق.')),
+        ));
+        setState(_refresh);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr ? 'Unable to review this verification request.' : 'تعذّرت مراجعة طلب التوثيق. تحقق من الصلاحيات وحالة الطلب.'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _updatingId = null);
+    }
+  }
+
   String _date(dynamic value) {
     final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
     if (date == null) return '';
@@ -289,6 +346,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
             tabs: [
               Tab(icon: const Icon(Icons.receipt_long_outlined), text: fr ? 'Subscriptions' : 'الاشتراكات'),
               Tab(icon: const Icon(Icons.person_remove_outlined), text: fr ? 'Account deletion' : 'حذف الحساب'),
+              Tab(icon: const Icon(Icons.verified_user_outlined), text: fr ? 'Verification' : 'توثيق الحرفيين'),
             ],
           ),
         ),
@@ -352,6 +410,55 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
                       ],
                       if (status == 'rejected' && (row['rejection_reason'] ?? '').toString().isNotEmpty)
                         Text(_fr ? 'Reason: ${row['rejection_reason']}' : 'سبب الرفض: ${row['rejection_reason']}'),
+                    ]),
+                  ),
+                );
+              },
+            ),
+            _asyncList(
+              future: _verificationFuture,
+              emptyText: fr ? 'No verification requests.' : 'لا توجد طلبات توثيق.',
+              itemBuilder: (row) {
+                final status = row['status']?.toString() ?? '';
+                final id = row['id'].toString();
+                final pending = status == 'pending';
+                final documents = row['documents'];
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(15),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Expanded(child: Text(fr ? 'Verification #${_shortId(id)}' : 'طلب توثيق #${_shortId(id)}',
+                            style: const TextStyle(fontWeight: FontWeight.bold))),
+                        Chip(label: Text(status == 'pending' ? (fr ? 'Pending' : 'قيد المراجعة') : status)),
+                      ]),
+                      Text(fr ? 'Artisan: ${_shortId(row['artisan_id'])}' : 'الحرفي: ${_shortId(row['artisan_id'])}'),
+                      if (documents != null && documents.toString() != '[]') ...[
+                        const SizedBox(height: 8),
+                        Text(fr ? 'Submitted documents:' : 'الوثائق المرفقة:' , style: const TextStyle(fontWeight: FontWeight.w600)),
+                        Text(documents.toString(), style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                      ],
+                      if (_date(row['created_at']).isNotEmpty)
+                        Text(_date(row['created_at']), style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                      if ((row['reviewer_note'] ?? '').toString().trim().isNotEmpty)
+                        Text(fr ? 'Reviewer note: ${row['reviewer_note']}' : 'ملاحظة المراجع: ${row['reviewer_note']}'),
+                      if (pending) ...[
+                        const SizedBox(height: 12),
+                        Row(children: [
+                          Expanded(child: OutlinedButton(
+                            onPressed: _updatingId == id ? null : () => _reviewVerification(row, approve: false),
+                            child: Text(fr ? 'Reject' : 'رفض'),
+                          )),
+                          const SizedBox(width: 8),
+                          Expanded(child: FilledButton(
+                            onPressed: _updatingId == id ? null : () => _reviewVerification(row, approve: true),
+                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                            child: Text(fr ? 'Approve' : 'موافقة'),
+                          )),
+                        ]),
+                        if (_updatingId == id) const LinearProgressIndicator(),
+                      ],
                     ]),
                   ),
                 );
