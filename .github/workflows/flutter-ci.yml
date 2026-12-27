@@ -95,6 +95,29 @@ jobs:
       - name: Test
         run: flutter test
 
+      - name: Diagnose Android plugins
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          metadata = Path(".flutter-plugins-dependencies")
+          if metadata.exists():
+              data = json.loads(metadata.read_text())
+              for plugin in data.get("plugins", {}).get("android", []):
+                  print("ANDROID PLUGIN:", plugin.get("name"), plugin.get("path"))
+          else:
+              print("Flutter plugin metadata file is missing")
+          for pubspec in Path.home().joinpath(".pub-cache/hosted").rglob("pubspec.yaml"):
+              try:
+                  content = pubspec.read_text(errors="ignore")
+              except OSError:
+                  continue
+              if "androidPackage:" in content or "android_package:" in content:
+                  print("LEGACY PLUGIN DECLARATION:", pubspec)
+                  for line in content.splitlines():
+                      if "androidPackage:" in line or "android_package:" in line:
+                          print("  ", line.strip())
+          PY
       - name: Build Android debug APK
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -103,9 +126,15 @@ jobs:
           set -euo pipefail
           : "${SUPABASE_URL:?Missing SUPABASE_URL GitHub secret}"
           : "${SUPABASE_PUBLISHABLE_KEY:?Missing SUPABASE_PUBLISHABLE_KEY GitHub secret}"
-          flutter build apk --debug \
+          set +e
+          flutter build apk --debug --verbose \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" 2>&1 | tee /tmp/flutter-build.log
+          status=${PIPESTATUS[0]}
+          set -e
+          echo "---- Android embedding diagnostics ----"
+          grep -ni -C 5 -E 'v1 embedding|legacy|Android v1|deprecated' /tmp/flutter-build.log | tail -100 || true
+          exit "$status"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
