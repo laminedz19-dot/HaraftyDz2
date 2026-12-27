@@ -1,0 +1,259 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/app_text.dart';
+
+class ArtisanProfileScreen extends StatefulWidget {
+  const ArtisanProfileScreen({
+    super.key,
+    required this.displayName,
+    required this.onLocaleChanged,
+  });
+
+  final String displayName;
+  final ValueChanged<Locale> onLocaleChanged;
+
+  @override
+  State<ArtisanProfileScreen> createState() => _ArtisanProfileScreenState();
+}
+
+class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
+  final _bio = TextEditingController();
+  final _experience = TextEditingController();
+  final _client = Supabase.instance.client;
+
+  List<Map<String, dynamic>> _categories = [];
+  List<Map<String, dynamic>> _wilayas = [];
+  List<Map<String, dynamic>> _communes = [];
+  String? _categoryId;
+  String? _wilayaId;
+  String? _communeId;
+  bool _available = true;
+  bool _loading = true;
+  bool _saving = false;
+  String? _error;
+  String? _notice;
+
+  bool get _fr => AppText.isFrench(context);
+  String _name(Map<String, dynamic> row) =>
+      (row[_fr ? 'name_fr' : 'name_ar'] ?? row['name_ar'] ?? '').toString();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _bio.dispose();
+    _experience.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final userId = _client.auth.currentUser!.id;
+      final results = await Future.wait([
+        _client.from('categories').select('id,name_ar,name_fr').eq('is_active', true).order('name_ar'),
+        _client.from('wilayas').select('id,code,name_ar,name_fr').eq('is_active', true).order('code'),
+        _client.from('artisan_profiles').select('category_id,bio,experience_years,wilaya_id,commune_id,is_available').eq('user_id', userId).maybeSingle(),
+      ]);
+      final profile = results[2] as Map<String, dynamic>?;
+      final categories = (results[0] as List).cast<Map<String, dynamic>>();
+      final wilayas = (results[1] as List).cast<Map<String, dynamic>>();
+      List<Map<String, dynamic>> communes = [];
+      final wilayaId = profile?['wilaya_id']?.toString();
+      if (wilayaId != null) {
+        final rows = await _client.from('communes').select('id,name_ar,name_fr').eq('wilaya_id', wilayaId).eq('is_active', true).order('name_ar');
+        communes = rows.cast<Map<String, dynamic>>();
+      }
+      if (!mounted) return;
+      setState(() {
+        _categories = categories;
+        _wilayas = wilayas;
+        _communes = communes;
+        _categoryId = profile?['category_id']?.toString();
+        _wilayaId = wilayaId;
+        _communeId = profile?['commune_id']?.toString();
+        _bio.text = profile?['bio']?.toString() ?? '';
+        _experience.text = profile?['experience_years']?.toString() ?? '';
+        _available = profile?['is_available'] as bool? ?? true;
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _loading = false;
+        _error = _fr ? 'Impossible de charger votre profil. Vérifiez votre connexion et réessayez.' : 'تعذّر تحميل ملفك المهني. تحقق من الاتصال ثم أعد المحاولة.';
+      });
+    }
+  }
+
+  Future<void> _selectWilaya(String? value) async {
+    setState(() {
+      _wilayaId = value;
+      _communeId = null;
+      _communes = [];
+      _notice = null;
+    });
+    if (value == null) return;
+    try {
+      final rows = await _client.from('communes').select('id,name_ar,name_fr').eq('wilaya_id', value).eq('is_active', true).order('name_ar');
+      if (mounted && _wilayaId == value) setState(() => _communes = rows.cast<Map<String, dynamic>>());
+    } catch (_) {
+      if (mounted) setState(() => _error = _fr ? 'Impossible de charger les communes.' : 'تعذّر تحميل البلديات.');
+    }
+  }
+
+  Future<void> _save() async {
+    final years = int.tryParse(_experience.text.trim());
+    if (_categoryId == null || _wilayaId == null || _communeId == null) {
+      setState(() => _error = _fr ? 'Choisissez votre métier, wilaya et commune.' : 'يرجى اختيار التخصص والولاية والبلدية.');
+      return;
+    }
+    if (_experience.text.trim().isNotEmpty && (years == null || years < 0 || years > 80)) {
+      setState(() => _error = _fr ? 'Saisissez une expérience entre 0 et 80 ans.' : 'أدخل خبرة صحيحة بين 0 و80 سنة.');
+      return;
+    }
+    setState(() { _saving = true; _error = null; _notice = null; });
+    try {
+      await _client.from('artisan_profiles').upsert({
+        'user_id': _client.auth.currentUser!.id,
+        'category_id': _categoryId,
+        'bio': _bio.text.trim().isEmpty ? null : _bio.text.trim(),
+        'experience_years': years,
+        'wilaya_id': _wilayaId,
+        'commune_id': _communeId,
+        'is_available': _available,
+      }, onConflict: 'user_id');
+      if (mounted) setState(() => _notice = _fr ? 'Profil professionnel enregistré.' : 'تم حفظ ملفك المهني بنجاح.');
+    } catch (_) {
+      if (mounted) setState(() => _error = _fr ? 'Enregistrement impossible. Vérifiez les champs et réessayez.' : 'تعذّر حفظ الملف. تحقق من المعلومات ثم أعد المحاولة.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fr = _fr;
+    return Directionality(
+      textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8F6F0),
+        appBar: AppBar(
+          title: Text(fr ? 'Mon profil professionnel' : 'ملفي المهني'),
+          backgroundColor: const Color(0xFF0E5A41),
+          foregroundColor: Colors.white,
+          actions: [
+            TextButton(
+              onPressed: () => widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr')),
+              child: Text(fr ? 'العربية' : 'Français', style: const TextStyle(color: Colors.white)),
+            ),
+            IconButton(
+              tooltip: fr ? 'Déconnexion' : 'تسجيل الخروج',
+              onPressed: () => _client.auth.signOut(),
+              icon: const Icon(Icons.logout_rounded),
+            ),
+          ],
+        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(colors: [Color(0xFF06291D), Color(0xFF0E5A41)]),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Icon(Icons.handyman_outlined, color: Color(0xFFE7B64C), size: 38),
+                      const SizedBox(height: 12),
+                      Text(fr ? 'Bienvenue, ${widget.displayName}' : 'مرحباً، ${widget.displayName}', style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
+                      Text(fr ? 'Complétez vos informations pour présenter votre activité aux clients.' : 'أكمل معلوماتك المهنية حتى يتمكن الزبائن من التعرف على خدماتك.', style: const TextStyle(color: Colors.white70, height: 1.5)),
+                    ]),
+                  ),
+                  const SizedBox(height: 20),
+                  if (_error != null) _FeedbackBox(message: _error!, isError: true),
+                  if (_notice != null) _FeedbackBox(message: _notice!, isError: false),
+                  DropdownButtonFormField<String>(
+                    value: _categoryId,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: fr ? 'Métier / spécialité *' : 'المهنة / التخصص *', border: const OutlineInputBorder()),
+                    items: _categories.map((row) => DropdownMenuItem(value: row['id'].toString(), child: Text(_name(row)))).toList(),
+                    onChanged: (value) => setState(() { _categoryId = value; _error = null; }),
+                  ),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<String>(
+                    value: _wilayaId,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: fr ? 'Wilaya *' : 'الولاية *', border: const OutlineInputBorder()),
+                    items: _wilayas.map((row) => DropdownMenuItem(value: row['id'].toString(), child: Text('${row['code']} - ${_name(row)}'))).toList(),
+                    onChanged: _selectWilaya,
+                  ),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<String>(
+                    value: _communeId,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: fr ? 'Commune *' : 'البلدية *', border: const OutlineInputBorder()),
+                    items: _communes.map((row) => DropdownMenuItem(value: row['id'].toString(), child: Text(_name(row)))).toList(),
+                    onChanged: _wilayaId == null ? null : (value) => setState(() { _communeId = value; _error = null; }),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _experience,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(labelText: fr ? 'Années d’expérience' : 'سنوات الخبرة', border: const OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _bio,
+                    minLines: 3,
+                    maxLines: 5,
+                    maxLength: 600,
+                    decoration: InputDecoration(labelText: fr ? 'Présentation de votre activité' : 'نبذة عن نشاطك المهني', hintText: fr ? 'Décrivez vos compétences et vos services...' : 'عرّف بمهاراتك والخدمات التي تقدمها...', alignLabelWithHint: true, border: const OutlineInputBorder()),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _available,
+                    activeColor: const Color(0xFF0E5A41),
+                    title: Text(fr ? 'Disponible pour de nouvelles demandes' : 'متاح لاستقبال طلبات جديدة'),
+                    onChanged: (value) => setState(() => _available = value),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 52,
+                    child: FilledButton.icon(
+                      onPressed: _saving ? null : _save,
+                      icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.save_outlined),
+                      label: Text(fr ? 'Enregistrer le profil' : 'حفظ الملف المهني'),
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _FeedbackBox extends StatelessWidget {
+  const _FeedbackBox({required this.message, required this.isError});
+  final String message;
+  final bool isError;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: isError ? const Color(0xFFFFE8E5) : const Color(0xFFDDF1E7),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Text(message, textAlign: TextAlign.center, style: TextStyle(color: isError ? const Color(0xFF9D2820) : const Color(0xFF0E5A41))),
+  );
+}
