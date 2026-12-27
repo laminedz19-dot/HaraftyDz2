@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
 import 'admin_reports_screen.dart';
+import 'admin_operations_screen.dart';
 
 class RoleHomeScreen extends StatefulWidget {
   const RoleHomeScreen({
@@ -201,6 +202,27 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
                     label: Text(fr ? 'Gérer les signalements' : 'مراجعة البلاغات وإدارتها'),
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFF0E5A41),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => AdminOperationsScreen(
+                          onLocaleChanged: widget.onLocaleChanged,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(Icons.admin_panel_settings_outlined),
+                    label: Text(fr
+                        ? 'Review subscriptions and account requests'
+                        : 'مراجعة الاشتراكات وطلبات حذف الحساب'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF0E5A41),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
