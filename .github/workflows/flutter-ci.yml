@@ -79,23 +79,23 @@ jobs:
               raise SystemExit("Generated MainActivity source file is missing")
           for main_file in main_files:
               source = main_file.read_text(encoding="utf-8")
-              package_match = re.search(r"(?m)^package\\s+([\\w.]+)", source)
+              package_match = re.search(r"(?m)^package\s+([\w.]+)", source)
               if not package_match:
                   raise SystemExit(f"Could not determine package for {main_file}")
               package = package_match.group(1)
               if main_file.suffix == ".kt":
                   main_file.write_text(
-                      f"package {package}\\n\\nimport io.flutter.embedding.android.FlutterActivity\\n\\nclass MainActivity : FlutterActivity()\\n",
+                      f"package {package}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n",
                       encoding="utf-8",
                   )
               else:
                   main_file.write_text(
-                      f"package {package};\\n\\nimport io.flutter.embedding.android.FlutterActivity;\\n\\npublic class MainActivity extends FlutterActivity {{}}\\n",
+                      f"package {package};\n\nimport io.flutter.embedding.android.FlutterActivity;\n\npublic class MainActivity extends FlutterActivity {{}}\n",
                       encoding="utf-8",
                   )
 
           manifest_text = manifest.read_text(encoding="utf-8")
-          activity_text = "\\n".join(p.read_text(encoding="utf-8") for p in main_files)
+          activity_text = "\n".join(p.read_text(encoding="utf-8") for p in main_files)
           forbidden = ("io.flutter.app.FlutterApplication", "io.flutter.app.FlutterActivity",
                        "io.flutter.app.android.SplashScreenUntilFirstFrame")
           if any(token in manifest_text + activity_text for token in forbidden):
@@ -315,23 +315,23 @@ jobs:
               raise SystemExit("Generated MainActivity source file is missing")
           for main_file in main_files:
               source = main_file.read_text(encoding="utf-8")
-              package_match = re.search(r"(?m)^package\\s+([\\w.]+)", source)
+              package_match = re.search(r"(?m)^package\s+([\w.]+)", source)
               if not package_match:
                   raise SystemExit(f"Could not determine package for {main_file}")
               package = package_match.group(1)
               if main_file.suffix == ".kt":
                   main_file.write_text(
-                      f"package {package}\\n\\nimport io.flutter.embedding.android.FlutterActivity\\n\\nclass MainActivity : FlutterActivity()\\n",
+                      f"package {package}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n",
                       encoding="utf-8",
                   )
               else:
                   main_file.write_text(
-                      f"package {package};\\n\\nimport io.flutter.embedding.android.FlutterActivity;\\n\\npublic class MainActivity extends FlutterActivity {{}}\\n",
+                      f"package {package};\n\nimport io.flutter.embedding.android.FlutterActivity;\n\npublic class MainActivity extends FlutterActivity {{}}\n",
                       encoding="utf-8",
                   )
 
           manifest_text = manifest.read_text(encoding="utf-8")
-          activity_text = "\\n".join(p.read_text(encoding="utf-8") for p in main_files)
+          activity_text = "\n".join(p.read_text(encoding="utf-8") for p in main_files)
           forbidden = ("io.flutter.app.FlutterApplication", "io.flutter.app.FlutterActivity",
                        "io.flutter.app.android.SplashScreenUntilFirstFrame")
           if any(token in manifest_text + activity_text for token in forbidden):
