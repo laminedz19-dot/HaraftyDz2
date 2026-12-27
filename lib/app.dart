@@ -140,7 +140,7 @@ class _ConfigurationScreen extends StatelessWidget {
                 const Text('حرفتي DZ', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
                 const Text(
-                  'لإعداد التطبيق، مرّر SUPABASE_URL وSUPABASE_PUBLISHABLE_KEY عند تشغيل Flutter. لا تضع مفتاح service_role داخل التطبيق.',
+                  'التطبيق غير جاهز حالياً. يرجى المحاولة لاحقاً أو التواصل مع الدعم.',
                   textAlign: TextAlign.center,
                 ),
               ],
