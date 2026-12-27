@@ -71,7 +71,7 @@ class _ArtisanPublicProfileScreenState extends State<ArtisanPublicProfileScreen>
           if (snapshot.hasError) {
             return Center(child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text(snapshot.error.toString(), textAlign: TextAlign.center),
+              child: Text('تعذّر تحميل الملف. حاول مجدداً.', textAlign: TextAlign.center),
             ));
           }
           final data = snapshot.data!;
