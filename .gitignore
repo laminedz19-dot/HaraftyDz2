@@ -1,6 +1,5 @@
 .dart_tool/
 .packages
-.pub-cache/
 .pub/
 build/
 .flutter-plugins
@@ -9,11 +8,8 @@ build/
 .idea/
 .vscode/
 *.iml
+android/local.properties
+ios/Flutter/.last_build_id
 .env
 .env.*
 !.env.example
-*.jks
-*.keystore
-key.properties
-android/local.properties
-ios/Flutter/Generated.xcconfig

@@ -1,12 +1,12 @@
-name: Flutter CI
+name: Harafty DZ - Clean Flutter Android Build
 
 on:
   push:
     branches:
-      - feature/single-app-customer-artisan-supervisor
+      - rebuild-from-scratch
   pull_request:
     branches:
-      - feature/single-app-customer-artisan-supervisor
+      - rebuild-from-scratch
   workflow_dispatch:
 
 permissions:
@@ -14,349 +14,50 @@ permissions:
 
 jobs:
   android:
+    name: Android clean build
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
-      - name: Generate platform folders
-        run: flutter create . --platforms=android,ios --project-name haraftydz2 --org dz.harafty
-      - name: Configure password recovery deep links
+
+      - name: Show toolchain
         run: |
-          python3 - <<'PY'
-          import plistlib
-          import xml.etree.ElementTree as ET
-          from pathlib import Path
+          flutter --version
+          dart --version
+          java -version
 
-          scheme = "dz.harafty.haraftydz2"
-          ns = "{http://schemas.android.com/apk/res/android}"
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          tree = ET.parse(manifest)
-          root = tree.getroot()
-          app = root.find("application")
-          if app is None:
-              raise SystemExit("Android application element is missing")
+      - name: Generate fresh native platform projects
+        run: flutter create --platforms=android,ios --org dz.harafty --project-name haraftydz2 .
 
-          app.set(ns + "name", "${applicationName}")
-          for meta in list(app.findall("meta-data")):
-              name = meta.get(ns + "name", "")
-              if name.startswith("io.flutter.app.") or name == "flutterEmbedding":
-                  app.remove(meta)
-          ET.SubElement(app, "meta-data", {
-              ns + "name": "flutterEmbedding",
-              ns + "value": "2",
-          })
-
-          activity = next((item for item in app.findall("activity")
-                           if item.get(ns + "name", "").endswith("MainActivity")), None)
-          if activity is None:
-              raise SystemExit("Generated MainActivity is missing")
-          activity.set(ns + "name", ".MainActivity")
-
-          has_deep_link = any(
-              data.get(ns + "scheme") == scheme and data.get(ns + "host") == "reset-password"
-              for intent in activity.findall("intent-filter")
-              for data in intent.findall("data")
-          )
-          if not has_deep_link:
-              intent = ET.SubElement(activity, "intent-filter")
-              ET.SubElement(intent, "action", {ns + "name": "android.intent.action.VIEW"})
-              ET.SubElement(intent, "category", {ns + "name": "android.intent.category.DEFAULT"})
-              ET.SubElement(intent, "category", {ns + "name": "android.intent.category.BROWSABLE"})
-              ET.SubElement(intent, "data", {
-                  ns + "scheme": scheme,
-                  ns + "host": "reset-password",
-              })
-          tree.write(manifest, encoding="utf-8", xml_declaration=True)
-
-          # Fail early with the exact file if any deleted v1 embedding reference survives.
-          legacy_tokens = ("io.flutter.app.FlutterApplication", "io.flutter.app.FlutterActivity",
-                           "io.flutter.app.android.SplashScreenUntilFirstFrame")
-          for file in Path("android").rglob("*"):
-              if file.is_file() and file.suffix in (".xml", ".kt", ".java", ".gradle", ".kts"):
-                  content = file.read_text(encoding="utf-8", errors="ignore")
-                  if any(token in content for token in legacy_tokens):
-                      raise SystemExit(f"Legacy Android v1 embedding reference in {file}")
-          main_files = list(Path("android/app/src/main").rglob("MainActivity.kt")) + list(Path("android/app/src/main").rglob("MainActivity.java"))
-          if not main_files:
-              raise SystemExit("Generated MainActivity source file is missing")
-          for file in main_files:
-              content = file.read_text(encoding="utf-8")
-              if "io.flutter.embedding.android.FlutterActivity" not in content:
-                  raise SystemExit(f"MainActivity is not using Flutter embedding v2: {file}")
-
-          info = Path("ios/Runner/Info.plist")
-          with info.open("rb") as stream:
-              data = plistlib.load(stream)
-          urls = data.setdefault("CFBundleURLTypes", [])
-          if not any(scheme in item.get("CFBundleURLSchemes", []) for item in urls):
-              urls.append({"CFBundleURLName": scheme, "CFBundleURLSchemes": [scheme]})
-          with info.open("wb") as stream:
-              plistlib.dump(data, stream)
-          print("Android embedding v2 and password recovery deep links verified.")
-          PY
       - name: Install dependencies
         run: flutter pub get
-      - name: Diagnose legacy Android plugin references
-        run: |
-          echo "Checking resolved Flutter plugins for deleted Android v1 embedding APIs..."
-          grep -RInE --include='*.java' --include='*.kt' --include='*.xml' \
-            'io\\.flutter\\.app\\.(FlutterApplication|FlutterActivity)|PluginRegistry\\.Registrar|registerWith\\(.*Registrar|flutterEmbedding.*value="1"' \
-            "$HOME/.pub-cache/hosted" android 2>/dev/null || true
-          echo "Resolved Flutter plugin dependencies:"
-          flutter pub deps --style=compact
-      - name: Inspect legacy Flutter plugin metadata
-        run: |
-          echo "Scanning resolved packages for legacy Android plugin declarations..."
-          grep -RIn --include='pubspec.yaml' -E '^[[:space:]]*androidPackage:|^[[:space:]]*android_package:' "$HOME/.pub-cache/hosted" 2>/dev/null || true
-          echo "Scanning generated plugin registrant and metadata..."
-          grep -RInE --include='*.java' --include='*.kt' --include='*.xml' --include='*.json' 'io\\.flutter\\.app\\.|PluginRegistry\\.Registrar|flutterEmbedding.{0,20}1' android .dart_tool 2>/dev/null || true
-      - name: Configure Android release signing
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          : "${ANDROID_KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64 secret}"
-          : "${ANDROID_KEYSTORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD secret}"
-          : "${ANDROID_KEY_ALIAS:?Missing ANDROID_KEY_ALIAS secret}"
-          : "${ANDROID_KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD secret}"
 
-          mkdir -p android/app
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/haraftydz-release.jks
-          test -s android/app/haraftydz-release.jks
-
-          python3 - <<'PY'
-          import os
-          import re
-          from pathlib import Path
-
-          def escape_property(value):
-              value = str(value)
-              result = []
-              for index, char in enumerate(value):
-                  if char == "\\":
-                      result.append("\\\\")
-                  elif char in ":=#!":
-                      result.append("\\" + char)
-                  elif char == " " and index == 0:
-                      result.append("\\ ")
-                  else:
-                      result.append(char)
-              return "".join(result)
-
-          properties = {
-              "storePassword": os.environ["ANDROID_KEYSTORE_PASSWORD"],
-              "keyPassword": os.environ["ANDROID_KEY_PASSWORD"],
-              "keyAlias": os.environ["ANDROID_KEY_ALIAS"],
-              "storeFile": "haraftydz-release.jks",
-          }
-          Path("android/key.properties").write_text(
-              "\n".join(f"{key}={escape_property(value)}" for key, value in properties.items()) + "\n",
-              encoding="utf-8",
-          )
-
-          gradle = Path("android/app/build.gradle.kts")
-          if not gradle.is_file():
-              raise SystemExit("Generated Kotlin Gradle file is missing")
-
-          source = gradle.read_text(encoding="utf-8")
-          if 'create("release")' in source:
-              raise SystemExit("Release signing config already exists; refusing duplicate insertion")
-
-          source = "import java.util.Properties\n" + source
-          marker = re.search(r"(?m)^android\s*\{", source)
-          if marker is None:
-              raise SystemExit("Could not locate android block in generated Gradle file")
-
-          loader = '''
-          val keystoreProperties = Properties().apply {
-              load(rootProject.file("key.properties").inputStream())
-          }
-
-          '''
-          source = source[:marker.start()] + loader + source[marker.start():]
-
-          signing = """android {
-              signingConfigs {
-                  create("release") {
-                      keyAlias = keystoreProperties["keyAlias"] as String
-                      keyPassword = keystoreProperties["keyPassword"] as String
-                      storeFile = file(keystoreProperties["storeFile"] as String)
-                      storePassword = keystoreProperties["storePassword"] as String
-                  }
-              }
-          """
-          source = re.sub(r"(?m)^android\s*\{", lambda _: signing, source, count=1)
-
-          patterns = [
-              r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
-              r'signingConfig\s*=\s*signingConfigs\.debug',
-          ]
-          for pattern in patterns:
-              source, count = re.subn(pattern, 'signingConfig = signingConfigs.getByName("release")', source, count=1)
-              if count:
-                  break
-          else:
-              raise SystemExit("Could not find the generated release signing assignment")
-
-          gradle.write_text(source, encoding="utf-8")
-          print("Android release signing configuration prepared.")
-          PY
       - name: Analyze
-        run: flutter analyze --no-fatal-infos
+        run: flutter analyze
+
       - name: Test
         run: flutter test
-      - name: Build signed Android APK
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-        run: |
-          set -euo pipefail
-          : "${SUPABASE_URL:?Missing SUPABASE_URL GitHub secret}"
-          : "${SUPABASE_PUBLISHABLE_KEY:?Missing SUPABASE_PUBLISHABLE_KEY GitHub secret}"
-          flutter build apk --release \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
-      - name: Verify APK signature fingerprint
-        env:
-          EXPECTED_CERT_SHA256: 3A:0C:A9:C1:A1:0B:53:7F:E5:5D:93:C4:58:E1:0E:D6:B2:09:3B:97:AB:F9:2D:DE:63:1B:FB:63:81:E5:AA:05
-        run: |
-          set -euo pipefail
-          APK="build/app/outputs/flutter-apk/app-release.apk"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          test -n "$APKSIGNER"
-          "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/apk-signature.txt
-          ACTUAL="$(awk '/certificate SHA-256 digest:/ {print $NF; exit}' /tmp/apk-signature.txt | tr '[:upper:]' '[:lower:]' | tr -d ':')"
-          EXPECTED="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr '[:upper:]' '[:lower:]' | tr -d ':')"
-          if [ -z "$ACTUAL" ] || [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "APK certificate fingerprint does not match the configured release key."
-            exit 1
-          fi
-          echo "APK signature verified and certificate fingerprint matches."
-      - name: Remove signing materials
-        if: always()
-        run: |
-          rm -f android/app/haraftydz-release.jks android/key.properties /tmp/apk-signature.txt
-      - name: Upload signed APK
+
+      - name: Build Android debug APK
+        run: flutter build apk --debug
+
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: haraftydz2-release-signed-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: harafty-dz-clean-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
-
-  ios:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - name: Generate platform folders
-        run: flutter create . --platforms=android,ios --project-name haraftydz2 --org dz.harafty
-      - name: Configure password recovery deep links
-        run: |
-          python3 - <<'PY'
-          import plistlib
-          import xml.etree.ElementTree as ET
-          from pathlib import Path
-          import re
-
-          scheme = "dz.harafty.haraftydz2"
-          android_ns = "{http://schemas.android.com/apk/res/android}"
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          tree = ET.parse(manifest)
-          root = tree.getroot()
-          app = root.find("application")
-          if app is None:
-              raise SystemExit("Android application element is missing")
-
-          # Remove every reference to the deleted Android v1 embedding.
-          app.set(android_ns + "name", "${applicationName}")
-          for meta in list(app.findall("meta-data")):
-              name = meta.get(android_ns + "name", "")
-              if name.startswith("io.flutter.app.") or name == "flutterEmbedding":
-                  app.remove(meta)
-          ET.SubElement(app, "meta-data", {
-              android_ns + "name": "flutterEmbedding",
-              android_ns + "value": "2",
-          })
-
-          # Keep the app's own launcher activity and eliminate legacy FlutterActivity names.
-          activity = next((item for item in app.findall("activity")
-                           if item.get(android_ns + "name", "").endswith("MainActivity")), None)
-          if activity is None:
-              activity = next((item for item in app.findall("activity")
-                               if item.get(android_ns + "name", "").endswith("FlutterActivity")), None)
-          if activity is None:
-              raise SystemExit("No launcher activity found in generated Android manifest")
-          activity.set(android_ns + "name", ".MainActivity")
-          for intent in activity.findall("intent-filter"):
-              if any(a.get(android_ns + "name") == "android.intent.action.MAIN" for a in intent.findall("action")):
-                  continue
-          if not any(data.get(android_ns + "scheme") == scheme
-                     for intent in activity.findall("intent-filter")
-                     for data in intent.findall("data")):
-              intent = ET.SubElement(activity, "intent-filter")
-              ET.SubElement(intent, "action", {android_ns + "name": "android.intent.action.VIEW"})
-              ET.SubElement(intent, "category", {android_ns + "name": "android.intent.category.DEFAULT"})
-              ET.SubElement(intent, "category", {android_ns + "name": "android.intent.category.BROWSABLE"})
-              ET.SubElement(intent, "data", {android_ns + "scheme": scheme, android_ns + "host": "reset-password"})
-          tree.write(manifest, encoding="utf-8", xml_declaration=True)
-
-          # Ensure generated MainActivity uses the v2 FlutterActivity API.
-          main_files = list(Path("android/app/src/main").rglob("MainActivity.kt")) + list(Path("android/app/src/main").rglob("MainActivity.java"))
-          if not main_files:
-              raise SystemExit("Generated MainActivity source file is missing")
-          for main_file in main_files:
-              source = main_file.read_text(encoding="utf-8")
-              package_match = re.search(r"(?m)^package\s+([\w.]+)", source)
-              if not package_match:
-                  raise SystemExit(f"Could not determine package for {main_file}")
-              package = package_match.group(1)
-              if main_file.suffix == ".kt":
-                  main_file.write_text(
-                      f"package {package}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n",
-                      encoding="utf-8",
-                  )
-              else:
-                  main_file.write_text(
-                      f"package {package};\n\nimport io.flutter.embedding.android.FlutterActivity;\n\npublic class MainActivity extends FlutterActivity {{}}\n",
-                      encoding="utf-8",
-                  )
-
-          manifest_text = manifest.read_text(encoding="utf-8")
-          activity_text = "\n".join(p.read_text(encoding="utf-8") for p in main_files)
-          forbidden = ("io.flutter.app.FlutterApplication", "io.flutter.app.FlutterActivity",
-                       "io.flutter.app.android.SplashScreenUntilFirstFrame")
-          if any(token in manifest_text + activity_text for token in forbidden):
-              raise SystemExit("Legacy Flutter Android v1 embedding reference remains")
-          print("Android manifest and MainActivity verified for Flutter embedding v2.")
-
-          info = Path("ios/Runner/Info.plist")
-          with info.open("rb") as stream:
-              data = plistlib.load(stream)
-          urls = data.setdefault("CFBundleURLTypes", [])
-          if not any(scheme in item.get("CFBundleURLSchemes", []) for item in urls):
-              urls.append({"CFBundleURLName": "dz.harafty.haraftydz2", "CFBundleURLSchemes": [scheme]})
-          with info.open("wb") as stream:
-              plistlib.dump(data, stream)
-          PY
-      - name: Install dependencies
-        run: flutter pub get
-      - name: Build iOS simulator app without signing
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-        run: |
-          set -euo pipefail
-          : "${SUPABASE_URL:?Missing SUPABASE_URL GitHub secret}"
-          : "${SUPABASE_PUBLISHABLE_KEY:?Missing SUPABASE_PUBLISHABLE_KEY GitHub secret}"
-          flutter build ios --simulator --debug --no-codesign \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          retention-days: 14
