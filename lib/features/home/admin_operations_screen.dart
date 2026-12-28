@@ -293,7 +293,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
     return DateTime.utc(
       firstOfTargetMonth.year,
       firstOfTargetMonth.month,
-      date.day.clamp(1, lastDay),
+      date.day.clamp(1, lastDay).toInt(),
       date.hour,
       date.minute,
       date.second,
