@@ -3,14 +3,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
 import 'artisan_details_screen.dart';
+import 'artisan_profile_screen.dart';
 import 'customer_requests_screen.dart';
 
 class CustomerDirectoryScreen extends StatefulWidget {
-  const CustomerDirectoryScreen({super.key, required this.onLocaleChanged, this.isGuest = false, this.onRequireSignIn});
+  const CustomerDirectoryScreen({super.key, required this.onLocaleChanged, this.isGuest = false, this.onRequireSignIn, this.onRoleChanged});
 
   final ValueChanged<Locale> onLocaleChanged;
   final bool isGuest;
   final VoidCallback? onRequireSignIn;
+  final VoidCallback? onRoleChanged;
 
   @override
   State<CustomerDirectoryScreen> createState() => _CustomerDirectoryScreenState();
@@ -40,6 +42,28 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  Future<void> _openArtisanRegistration() async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      widget.onRequireSignIn?.call();
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ArtisanProfileScreen(
+          displayName: user.userMetadata?['full_name']?.toString() ??
+              user.email ??
+              'حرفي حرفتي',
+          onLocaleChanged: widget.onLocaleChanged,
+          onArtisanActivated: () {
+            Navigator.of(context).pop();
+            widget.onRoleChanged?.call();
+          },
+        ),
+      ),
+    );
   }
 
   Future<List<dynamic>> _loadReferences() async {
@@ -112,6 +136,12 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                   MaterialPageRoute(builder: (_) => CustomerRequestsScreen(onLocaleChanged: widget.onLocaleChanged)),
                 ),
                 icon: const Icon(Icons.receipt_long_outlined),
+              ),
+            if (!widget.isGuest)
+              IconButton(
+                tooltip: fr ? 'Join as an artisan' : 'التسجيل كحرفي',
+                onPressed: _openArtisanRegistration,
+                icon: const Icon(Icons.handyman_outlined),
               ),
             TextButton(
               onPressed: () => widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr')),
