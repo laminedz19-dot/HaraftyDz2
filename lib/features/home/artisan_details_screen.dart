@@ -11,6 +11,7 @@ class ArtisanDetailsScreen extends StatefulWidget {
     required this.categoryName,
     required this.location,
     required this.onLocaleChanged,
+    this.isGuest = false,
   });
 
   final String artisanId;
@@ -18,6 +19,7 @@ class ArtisanDetailsScreen extends StatefulWidget {
   final String categoryName;
   final String location;
   final ValueChanged<Locale> onLocaleChanged;
+  final bool isGuest;
 
   @override
   State<ArtisanDetailsScreen> createState() => _ArtisanDetailsScreenState();
@@ -206,9 +208,11 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                           SizedBox(
                             width: double.infinity,
                             child: FilledButton.icon(
-                              onPressed: _sending ? null : () => _requestService(service),
-                              icon: const Icon(Icons.send_rounded),
-                              label: Text(fr ? 'Request this service' : 'اطلب هذه الخدمة'),
+                              onPressed: (isGuest || _sending) ? null : () => _requestService(service),
+                              icon: Icon(isGuest ? Icons.lock_outline_rounded : Icons.send_rounded),
+                              label: Text(isGuest
+                                  ? (fr ? 'Sign in to request this service' : 'سجّل الدخول لطلب هذه الخدمة')
+                                  : (fr ? 'Request this service' : 'اطلب هذه الخدمة')),
                               style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
                             ),
                           ),
