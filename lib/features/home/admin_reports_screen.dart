@@ -52,7 +52,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
     final id = report['id'].toString();
     setState(() { _updatingId = id; _error = null; });
     try {
-      await _client.from('reports').update({
+      final result = await _client.from('reports').update({
         'status': status,
         'resolved_by': status == 'resolved' || status == 'dismissed'
             ? _client.auth.currentUser!.id
@@ -60,7 +60,12 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
         'resolved_at': status == 'resolved' || status == 'dismissed'
             ? DateTime.now().toUtc().toIso8601String()
             : null,
-      }).eq('id', id);
+      }).eq('id', id)
+          .inFilter('status', ['open', 'under_review'])
+          .select('id');
+      if (result.isEmpty) {
+        throw StateError('Report was already updated by another moderator.');
+      }
       await _load();
     } catch (_) {
       if (mounted) {
