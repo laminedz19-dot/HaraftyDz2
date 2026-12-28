@@ -674,6 +674,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
                   ),
                 );
               },
+            ),
             _asyncList(
               future: _plansFuture,
               emptyText: fr ? 'No subscription plans configured.' : 'لا توجد خطط اشتراك.',
@@ -719,7 +720,6 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
                   ),
                 );
               },
-            ),
             ),
           ],
         ),
