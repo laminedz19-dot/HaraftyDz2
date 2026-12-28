@@ -20,6 +20,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
   late Future<List<dynamic>> _deletionsFuture;
   late Future<List<dynamic>> _verificationFuture;
   late Future<List<dynamic>> _plansFuture;
+  late Future<List<dynamic>> _paymentMethodsFuture;
   late final TabController _tabs;
   String? _updatingId;
 
@@ -28,7 +29,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 4, vsync: this);
+    _tabs = TabController(length: 5, vsync: this);
     _refresh();
   }
 
@@ -61,11 +62,17 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
       .select('id,code,name_ar,name_fr,duration_months,price_dzd,is_active')
       .order('duration_months');
 
+  Future<List<dynamic>> _loadPaymentMethods() async => await _client
+      .from('payment_methods')
+      .select('id,code,name_ar,name_fr,account_holder,account_identifier,instructions_ar,instructions_fr,is_enabled')
+      .order('code');
+
   void _refresh() {
     _subscriptionsFuture = _loadSubscriptions();
     _deletionsFuture = _loadDeletions();
     _verificationFuture = _loadVerifications();
     _plansFuture = _loadPlans();
+    _paymentMethodsFuture = _loadPaymentMethods();
   }
 
   Future<String?> _askText({
@@ -214,6 +221,120 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Unable to update this plan.' : 'تعذّر تحديث الخطة. تحقق من الصلاحيات والسعر.'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _updatingId = null);
+    }
+  }
+
+  Future<void> _configurePaymentMethod(Map<String, dynamic> method) async {
+    final holder = TextEditingController(text: method['account_holder']?.toString() ?? '');
+    final identifier = TextEditingController(text: method['account_identifier']?.toString() ?? '');
+    final instructionsAr = TextEditingController(text: method['instructions_ar']?.toString() ?? '');
+    final instructionsFr = TextEditingController(text: method['instructions_fr']?.toString() ?? '');
+    var enabled = method['is_enabled'] == true;
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refreshDialog) => AlertDialog(
+          title: Text(_fr ? 'Configure payment method' : 'إعداد طريقة الدفع'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(_fr ? method['name_fr'].toString() : method['name_ar'].toString(),
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                TextField(controller: holder, decoration: InputDecoration(
+                  labelText: _fr ? 'Account holder' : 'اسم صاحب الحساب',
+                  border: const OutlineInputBorder(),
+                )),
+                const SizedBox(height: 10),
+                TextField(controller: identifier, decoration: InputDecoration(
+                  labelText: _fr ? 'Account number / identifier' : 'رقم الحساب أو المعرّف',
+                  border: const OutlineInputBorder(),
+                )),
+                const SizedBox(height: 10),
+                TextField(controller: instructionsAr, minLines: 2, maxLines: 4, decoration: const InputDecoration(
+                  labelText: 'تعليمات الدفع بالعربية',
+                  border: OutlineInputBorder(),
+                )),
+                const SizedBox(height: 10),
+                TextField(controller: instructionsFr, minLines: 2, maxLines: 4, decoration: const InputDecoration(
+                  labelText: 'Instructions de paiement en français',
+                  border: OutlineInputBorder(),
+                )),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: enabled,
+                  title: Text(_fr ? 'Enable this payment method' : 'تفعيل طريقة الدفع'),
+                  onChanged: (value) => refreshDialog(() => enabled = value),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(_fr ? 'Cancel' : 'إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (enabled &&
+                    (holder.text.trim().isEmpty ||
+                     identifier.text.trim().isEmpty ||
+                     instructionsAr.text.trim().isEmpty ||
+                     instructionsFr.text.trim().isEmpty)) {
+                  return;
+                }
+                Navigator.pop(dialogContext, true);
+              },
+              child: Text(_fr ? 'Save' : 'حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final values = {
+      'account_holder': holder.text.trim(),
+      'account_identifier': identifier.text.trim(),
+      'instructions_ar': instructionsAr.text.trim(),
+      'instructions_fr': instructionsFr.text.trim(),
+      'is_enabled': enabled,
+    };
+    holder.dispose();
+    identifier.dispose();
+    instructionsAr.dispose();
+    instructionsFr.dispose();
+    if (result != true) return;
+
+    final id = method['id'].toString();
+    setState(() => _updatingId = id);
+    try {
+      final updated = await _client
+          .from('payment_methods')
+          .update({
+            ...values,
+            'updated_by': _client.auth.currentUser!.id,
+          })
+          .eq('id', id)
+          .select('id');
+      if (updated.isEmpty) throw StateError('Payment method was not updated.');
+      if (mounted) {
+        setState(() => _paymentMethodsFuture = _loadPaymentMethods());
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr ? 'Payment method updated.' : 'تم تحديث طريقة الدفع.'),
+        ));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr ? 'Unable to update this payment method.' : 'تعذّر تحديث طريقة الدفع. تحقق من الصلاحيات.'),
         ));
       }
     } finally {
@@ -480,6 +601,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
               Tab(icon: const Icon(Icons.person_remove_outlined), text: fr ? 'Account deletion' : 'حذف الحساب'),
               Tab(icon: const Icon(Icons.verified_user_outlined), text: fr ? 'Verification' : 'توثيق الحرفيين'),
               Tab(icon: const Icon(Icons.price_change_outlined), text: fr ? 'Plans' : 'الخطط والأسعار'),
+              Tab(icon: const Icon(Icons.account_balance_wallet_outlined), text: fr ? 'Payment' : 'طرق الدفع'),
             ],
           ),
         ),
@@ -713,6 +835,49 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
                             onPressed: _updatingId == id ? null : () => _configurePlan(row),
                             icon: const Icon(Icons.tune_rounded),
                             label: Text(fr ? 'Configure price and availability' : 'ضبط السعر وحالة التفعيل'),
+                          ),
+                        ),
+                        if (_updatingId == id) const LinearProgressIndicator(),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+            _asyncList(
+              future: _paymentMethodsFuture,
+              emptyText: fr ? 'No payment methods.' : 'لا توجد طرق دفع.',
+              itemBuilder: (row) {
+                final id = row['id'].toString();
+                final enabled = row['is_enabled'] == true;
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                fr ? row['name_fr'].toString() : row['name_ar'].toString(),
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                              ),
+                            ),
+                            Chip(label: Text(enabled ? (fr ? 'Enabled' : 'مفعّلة') : (fr ? 'Disabled' : 'غير مفعّلة'))),
+                          ],
+                        ),
+                        Text(fr
+                            ? 'Account: ${(row['account_identifier'] ?? '').toString().isEmpty ? 'Not configured' : row['account_identifier']}'
+                            : 'الحساب: ${(row['account_identifier'] ?? '').toString().isEmpty ? 'غير مضبوط' : row['account_identifier']}'),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: _updatingId == id ? null : () => _configurePaymentMethod(row),
+                            icon: const Icon(Icons.settings_outlined),
+                            label: Text(fr ? 'Configure payment details' : 'إعداد بيانات الدفع'),
                           ),
                         ),
                         if (_updatingId == id) const LinearProgressIndicator(),
