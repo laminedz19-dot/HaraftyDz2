@@ -181,6 +181,11 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
           backgroundColor: const Color(0xFF0E5A41),
           foregroundColor: Colors.white,
           actions: [
+            IconButton(
+              tooltip: fr ? 'Refresh profile and subscription' : 'تحديث الملف والاشتراك',
+              onPressed: _load,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
             TextButton(
               onPressed: () => widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr')),
               child: Text(fr ? 'العربية' : 'Français', style: const TextStyle(color: Colors.white)),
