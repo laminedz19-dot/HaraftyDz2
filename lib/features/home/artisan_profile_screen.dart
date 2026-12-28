@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_text.dart';
 import 'artisan_services_screen.dart';
 import 'artisan_requests_screen.dart';
+import 'artisan_subscription_screen.dart';
 
 class ArtisanProfileScreen extends StatefulWidget {
   const ArtisanProfileScreen({
@@ -198,6 +199,19 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                   if (_error != null) _FeedbackBox(message: _error!, isError: true),
                   if (_notice != null) _FeedbackBox(message: _notice!, isError: false),
                   _TrialStatusCard(startedAt: _trialStartedAt, endsAt: _trialEndsAt, french: fr),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const ArtisanSubscriptionScreen(),
+                        ),
+                      ),
+                      icon: const Icon(Icons.workspace_premium_outlined),
+                      label: Text(fr ? 'Subscription and activation' : 'الاشتراك والتفعيل'),
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     value: _categoryId,
