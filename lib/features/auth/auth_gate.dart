@@ -22,6 +22,7 @@ class AuthGate extends StatefulWidget {
 class _AuthGateState extends State<AuthGate> {
   StreamSubscription<AuthState>? _authSubscription;
   bool _passwordRecovery = false;
+  bool _guestBrowsing = false;
   int _authRevision = 0;
 
   SupabaseClient get _client => Supabase.instance.client;
@@ -72,7 +73,17 @@ class _AuthGateState extends State<AuthGate> {
 
     final user = _client.auth.currentUser;
     if (user == null) {
-      return SignInScreen(onLocaleChanged: widget.onLocaleChanged);
+      if (_guestBrowsing) {
+        return CustomerDirectoryScreen(
+          isGuest: true,
+          onLocaleChanged: widget.onLocaleChanged,
+          onRequireSignIn: () => setState(() => _guestBrowsing = false),
+        );
+      }
+      return SignInScreen(
+        onLocaleChanged: widget.onLocaleChanged,
+        onBrowseGuest: () => setState(() => _guestBrowsing = true),
+      );
     }
 
     return FutureBuilder<String>(
