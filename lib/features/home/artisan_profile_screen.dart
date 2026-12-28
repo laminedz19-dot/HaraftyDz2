@@ -276,6 +276,91 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
   }
 }
 
+class _TrialStatusCard extends StatelessWidget {
+  const _TrialStatusCard({
+    required this.startedAt,
+    required this.endsAt,
+    required this.french,
+  });
+
+  final DateTime? startedAt;
+  final DateTime? endsAt;
+  final bool french;
+
+  String _date(DateTime value) {
+    final local = value.toLocal();
+    return '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final active = endsAt != null && endsAt!.isAfter(now);
+    final started = startedAt != null;
+    final remainingDays = active
+        ? (endsAt!.difference(now).inHours + 23) ~/ 24
+        : 0;
+    final title = !started
+        ? (french ? 'Essai gratuit de 7 jours' : 'فترة تجريبية مجانية لمدة 7 أيام')
+        : active
+            ? (french ? 'Période d’essai active' : 'الفترة التجريبية مفعّلة')
+            : (french ? 'Période d’essai terminée' : 'انتهت الفترة التجريبية');
+    final detail = !started
+        ? (french
+            ? 'Elle commence automatiquement à la création de votre profil professionnel.'
+            : 'تبدأ تلقائياً عند إنشاء ملفك المهني لأول مرة.')
+        : active
+            ? (french
+                ? 'Il vous reste $remainingDays jour(s). Fin : ${_date(endsAt!)}.'
+                : 'باقي لك $remainingDays يوم. تنتهي في: ${_date(endsAt!)}.')
+            : (french
+                ? 'Activez un abonnement pour retrouver votre visibilité auprès des clients.'
+                : 'فعّل اشتراكاً مدفوعاً لاستعادة ظهورك أمام الزبائن.');
+    final color = !started
+        ? const Color(0xFF0E5A41)
+        : active
+            ? const Color(0xFF0E5A41)
+            : const Color(0xFF9D4B16);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            active || !started ? Icons.workspace_premium_outlined : Icons.lock_clock_outlined,
+            color: color,
+            size: 28,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 16)),
+                const SizedBox(height: 5),
+                Text(detail, style: const TextStyle(height: 1.5, color: Colors.black54)),
+                if (started && endsAt != null) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    french ? 'Début : ${_date(startedAt!)}' : 'تاريخ البداية: ${_date(startedAt!)}',
+                    style: const TextStyle(fontSize: 12, color: Colors.black45),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _FeedbackBox extends StatelessWidget {
   const _FeedbackBox({required this.message, required this.isError});
   final String message;
