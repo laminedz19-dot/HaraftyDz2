@@ -258,7 +258,7 @@ class _SignInScreenState extends State<SignInScreen> {
                             ),
                             const SizedBox(height: 12),
                             OutlinedButton.icon(
-                              onPressed: _busy ? null : onBrowseGuest,
+                              onPressed: _busy ? null : widget.onBrowseGuest,
                               icon: const Icon(Icons.campaign_outlined),
                               label: Text(fr ? 'Parcourir les annonces sans compte' : 'تصفح الإعلانات دون تسجيل'),
                               style: OutlinedButton.styleFrom(
