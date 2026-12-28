@@ -144,9 +144,24 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
     }
     setState(() => _updatingId = id);
     try {
+      final now = DateTime.now().toUtc();
       final changes = <String, dynamic>{
         'status': approve ? 'approved' : 'rejected',
-        if (!approve) 'rejection_reason': reason,
+        'reviewed_by': _client.auth.currentUser!.id,
+        'reviewed_at': now.toIso8601String(),
+        if (approve) ...{
+          'starts_at': now.toIso8601String(),
+          'ends_at': _addMonthsClamped(
+            now,
+            (row['duration_months'] as num?)?.toInt() ?? 1,
+          ).toIso8601String(),
+          'rejection_reason': null,
+        },
+        if (!approve) ...{
+          'rejection_reason': reason,
+          'starts_at': null,
+          'ends_at': null,
+        },
       };
       final result = await _client
           .from('artisan_subscriptions')
@@ -265,6 +280,26 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
     } finally {
       if (mounted) setState(() => _updatingId = null);
     }
+  }
+
+  DateTime _addMonthsClamped(DateTime date, int months) {
+    final targetMonth = date.month + months;
+    final firstOfTargetMonth = DateTime.utc(date.year, targetMonth, 1);
+    final lastDay = DateTime.utc(
+      firstOfTargetMonth.year,
+      firstOfTargetMonth.month + 1,
+      0,
+    ).day;
+    return DateTime.utc(
+      firstOfTargetMonth.year,
+      firstOfTargetMonth.month,
+      date.day.clamp(1, lastDay),
+      date.hour,
+      date.minute,
+      date.second,
+      date.millisecond,
+      date.microsecond,
+    );
   }
 
   String _date(dynamic value) {
