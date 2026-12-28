@@ -266,7 +266,9 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(approve
-              ? (_fr ? 'Verification request approved.' : 'تم قبول طلب التوثيق.')
+              ? (_fr
+                  ? 'Approval recorded. The artisan verification badge is not activated yet.'
+                  : 'تم تسجيل قبول الطلب، لكن شارة التوثيق لم تُفعّل بعد.')
               : (_fr ? 'Verification request rejected.' : 'تم رفض طلب التوثيق.')),
         ));
         setState(_refresh);
@@ -541,6 +543,20 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
                       ],
                       if (_date(row['created_at']).isNotEmpty)
                         Text(_date(row['created_at']), style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                      if (pending)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Text(
+                            fr
+                                ? 'Important: recording approval does not activate the public verification badge. That requires an additional administrator permission.'
+                                : 'تنبيه: تسجيل قبول الطلب لا يفعّل شارة التوثيق الظاهرة للعموم؛ يتطلب ذلك صلاحية إدارية إضافية.',
+                            style: const TextStyle(
+                              color: Color(0xFF765719),
+                              fontSize: 12,
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
                       if ((row['reviewer_note'] ?? '').toString().trim().isNotEmpty)
                         Text(fr ? 'Reviewer note: ${row['reviewer_note']}' : 'ملاحظة المراجع: ${row['reviewer_note']}'),
                       if (pending) ...[
