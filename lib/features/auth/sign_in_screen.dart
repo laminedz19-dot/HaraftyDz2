@@ -8,8 +8,9 @@ const _gold = Color(0xFFE7B64C);
 const _paper = Color(0xFFF8F6F0);
 
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key, required this.onLocaleChanged});
+  const SignInScreen({super.key, required this.onLocaleChanged, required this.onBrowseGuest});
   final ValueChanged<Locale> onLocaleChanged;
+  final VoidCallback onBrowseGuest;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -255,9 +256,20 @@ class _SignInScreenState extends State<SignInScreen> {
                                       ]),
                               ),
                             ),
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: _busy ? null : onBrowseGuest,
+                              icon: const Icon(Icons.campaign_outlined),
+                              label: Text(fr ? 'Parcourir les annonces sans compte' : 'تصفح الإعلانات دون تسجيل'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: _emerald,
+                                side: const BorderSide(color: _emerald),
+                                padding: const EdgeInsets.symmetric(vertical: 13),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
                             Text(
-                              fr ? 'Un accès simple et sécurisé à votre espace Harafty.' : 'دخول بسيط وآمن إلى فضائك في حرفتي.',
+                              fr ? 'Un accès simple et sécurisé à votre espace Harafty.' : 'يمكنك التصفح دون حساب، ويلزم تسجيل الدخول لإرسال طلب خدمة.',
                               textAlign: TextAlign.center,
                               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xFF68736D), height: 1.5),
                             ),
