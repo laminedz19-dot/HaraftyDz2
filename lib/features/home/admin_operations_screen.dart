@@ -19,6 +19,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
   late Future<List<dynamic>> _subscriptionsFuture;
   late Future<List<dynamic>> _deletionsFuture;
   late Future<List<dynamic>> _verificationFuture;
+  late Future<List<dynamic>> _plansFuture;
   late final TabController _tabs;
   String? _updatingId;
 
@@ -27,7 +28,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 3, vsync: this);
+    _tabs = TabController(length: 4, vsync: this);
     _refresh();
   }
 
@@ -55,10 +56,16 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
       .order('created_at', ascending: false)
       .limit(100);
 
+  Future<List<dynamic>> _loadPlans() async => await _client
+      .from('subscription_plans')
+      .select('id,code,name_ar,name_fr,duration_months,price_dzd,is_active')
+      .order('duration_months');
+
   void _refresh() {
     _subscriptionsFuture = _loadSubscriptions();
     _deletionsFuture = _loadDeletions();
     _verificationFuture = _loadVerifications();
+    _plansFuture = _loadPlans();
   }
 
   Future<String?> _askText({
@@ -124,6 +131,93 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
           content: Text(_fr ? 'Unable to open the payment receipt.' : 'تعذّر فتح وصل الدفع. تحقق من صلاحيات الوصول.'),
         ));
       }
+    }
+  }
+
+  Future<void> _configurePlan(Map<String, dynamic> plan) async {
+    final controller = TextEditingController(
+      text: plan['price_dzd']?.toString() ?? '',
+    );
+    var active = plan['is_active'] == true;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refreshDialog) => AlertDialog(
+          title: Text(_fr ? 'Configure subscription plan' : 'إعداد خطة الاشتراك'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                _fr ? plan['name_fr'].toString() : plan['name_ar'].toString(),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: _fr ? 'Price in DZD' : 'السعر بالدينار الجزائري',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: active,
+                title: Text(_fr ? 'Make this plan available' : 'تفعيل هذه الخطة'),
+                onChanged: (value) => refreshDialog(() => active = value),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(_fr ? 'Cancel' : 'إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final price = double.tryParse(controller.text.trim().replaceAll(',', '.'));
+                if (active && (price == null || price <= 0)) return;
+                if (controller.text.trim().isNotEmpty && (price == null || price < 0)) return;
+                Navigator.pop(dialogContext, true);
+              },
+              child: Text(_fr ? 'Save' : 'حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final price = double.tryParse(controller.text.trim().replaceAll(',', '.'));
+    controller.dispose();
+    if (result != true) return;
+    final id = plan['id'].toString();
+    setState(() => _updatingId = id);
+    try {
+      final updated = await _client
+          .from('subscription_plans')
+          .update({
+            'price_dzd': price,
+            'is_active': active,
+            'updated_by': _client.auth.currentUser!.id,
+          })
+          .eq('id', id)
+          .select('id');
+      if (updated.isEmpty) throw StateError('Plan was not updated.');
+      if (mounted) {
+        setState(() => _plansFuture = _loadPlans());
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr ? 'Subscription plan updated.' : 'تم تحديث خطة الاشتراك.'),
+        ));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr ? 'Unable to update this plan.' : 'تعذّر تحديث الخطة. تحقق من الصلاحيات والسعر.'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _updatingId = null);
     }
   }
 
@@ -384,6 +478,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
               Tab(icon: const Icon(Icons.receipt_long_outlined), text: fr ? 'Subscriptions' : 'الاشتراكات'),
               Tab(icon: const Icon(Icons.person_remove_outlined), text: fr ? 'Account deletion' : 'حذف الحساب'),
               Tab(icon: const Icon(Icons.verified_user_outlined), text: fr ? 'Verification' : 'توثيق الحرفيين'),
+              Tab(icon: const Icon(Icons.price_change_outlined), text: fr ? 'Plans' : 'الخطط والأسعار'),
             ],
           ),
         ),
@@ -579,6 +674,52 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
                   ),
                 );
               },
+            _asyncList(
+              future: _plansFuture,
+              emptyText: fr ? 'No subscription plans configured.' : 'لا توجد خطط اشتراك.',
+              itemBuilder: (row) {
+                final id = row['id'].toString();
+                final active = row['is_active'] == true;
+                final price = row['price_dzd'];
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                fr ? row['name_fr'].toString() : row['name_ar'].toString(),
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                              ),
+                            ),
+                            Chip(
+                              label: Text(active ? (fr ? 'Active' : 'مفعّلة') : (fr ? 'Disabled' : 'غير مفعّلة')),
+                            ),
+                          ],
+                        ),
+                        Text(fr
+                            ? '${row['duration_months']} month(s) · ${price ?? 'Price not set'} DZD'
+                            : 'المدة: ${row['duration_months']} شهر · السعر: ${price == null ? 'غير محدد' : '$price دج'}'),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: _updatingId == id ? null : () => _configurePlan(row),
+                            icon: const Icon(Icons.tune_rounded),
+                            label: Text(fr ? 'Configure price and availability' : 'ضبط السعر وحالة التفعيل'),
+                          ),
+                        ),
+                        if (_updatingId == id) const LinearProgressIndicator(),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
             ),
           ],
         ),
