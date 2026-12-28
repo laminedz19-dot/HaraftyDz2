@@ -225,8 +225,8 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
                     ),
                     icon: const Icon(Icons.admin_panel_settings_outlined),
                     label: Text(fr
-                        ? 'Review subscriptions, verification and account requests'
-                        : 'مراجعة الاشتراكات والتوثيق وطلبات حذف الحساب'),
+                        ? 'Subscriptions, plans, payments and requests'
+                        : 'إدارة الاشتراكات والخطط وطرق الدفع والطلبات'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFF0E5A41),
                       padding: const EdgeInsets.symmetric(vertical: 14),
