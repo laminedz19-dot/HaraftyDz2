@@ -264,8 +264,10 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
                     ),
                     const SizedBox(height: 10),
                     if (_plans.isEmpty)
-                      const _SubscriptionMessage(
-                        message: 'لا توجد خطط مفعّلة حالياً. يرجى العودة لاحقاً.',
+                      _SubscriptionMessage(
+                        message: fr
+                            ? 'No active plans are available at the moment. Please check again later.'
+                            : 'لا توجد خطط مفعّلة حالياً. يرجى العودة لاحقاً.',
                         error: false,
                       )
                     else
