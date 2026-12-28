@@ -471,6 +471,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
           ],
           bottom: TabBar(
             controller: _tabs,
+            isScrollable: true,
             indicatorColor: const Color(0xFFE7B64C),
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white70,
