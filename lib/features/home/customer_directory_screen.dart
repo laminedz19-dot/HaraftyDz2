@@ -6,9 +6,11 @@ import 'artisan_details_screen.dart';
 import 'customer_requests_screen.dart';
 
 class CustomerDirectoryScreen extends StatefulWidget {
-  const CustomerDirectoryScreen({super.key, required this.onLocaleChanged});
+  const CustomerDirectoryScreen({super.key, required this.onLocaleChanged, this.isGuest = false, this.onRequireSignIn});
 
   final ValueChanged<Locale> onLocaleChanged;
+  final bool isGuest;
+  final VoidCallback? onRequireSignIn;
 
   @override
   State<CustomerDirectoryScreen> createState() => _CustomerDirectoryScreenState();
@@ -103,22 +105,30 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
           backgroundColor: const Color(0xFF0E5A41),
           foregroundColor: Colors.white,
           actions: [
-            IconButton(
-              tooltip: fr ? 'Mes demandes' : 'طلباتي',
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => CustomerRequestsScreen(onLocaleChanged: widget.onLocaleChanged)),
+            if (!widget.isGuest)
+              IconButton(
+                tooltip: fr ? 'Mes demandes' : 'طلباتي',
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => CustomerRequestsScreen(onLocaleChanged: widget.onLocaleChanged)),
+                ),
+                icon: const Icon(Icons.receipt_long_outlined),
               ),
-              icon: const Icon(Icons.receipt_long_outlined),
-            ),
             TextButton(
               onPressed: () => widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr')),
               child: Text(fr ? 'العربية' : 'Français', style: const TextStyle(color: Colors.white)),
             ),
-            IconButton(
-              tooltip: fr ? 'Déconnexion' : 'تسجيل الخروج',
-              onPressed: () => _client.auth.signOut(),
-              icon: const Icon(Icons.logout_rounded),
-            ),
+            if (widget.isGuest)
+              TextButton.icon(
+                onPressed: widget.onRequireSignIn,
+                icon: const Icon(Icons.login_rounded, color: Colors.white),
+                label: Text(fr ? 'Connexion' : 'تسجيل الدخول', style: const TextStyle(color: Colors.white)),
+              )
+            else
+              IconButton(
+                tooltip: fr ? 'Déconnexion' : 'تسجيل الخروج',
+                onPressed: () => _client.auth.signOut(),
+                icon: const Icon(Icons.logout_rounded),
+              ),
           ],
         ),
         body: SafeArea(
@@ -346,6 +356,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                                             categoryName: _name(category, fr),
                                             location: location,
                                             onLocaleChanged: widget.onLocaleChanged,
+                                            isGuest: widget.isGuest,
                                           ),
                                         ),
                                       ),
