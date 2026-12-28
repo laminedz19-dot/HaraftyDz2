@@ -36,6 +36,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
   bool _available = true;
   DateTime? _trialStartedAt;
   DateTime? _trialEndsAt;
+  DateTime? _paidSubscriptionEndsAt;
   bool _loading = true;
   bool _saving = false;
   String? _error;
@@ -66,8 +67,17 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         _client.from('categories').select('id,name_ar,name_fr').eq('is_active', true).order('name_ar'),
         _client.from('wilayas').select('id,code,name_ar,name_fr').eq('is_active', true).order('code'),
         _client.from('artisan_profiles').select('category_id,bio,experience_years,wilaya_id,commune_id,is_available,trial_started_at,trial_ends_at').eq('user_id', userId).maybeSingle(),
+        _client.from('artisan_subscriptions')
+            .select('ends_at')
+            .eq('artisan_id', userId)
+            .eq('status', 'approved')
+            .lte('starts_at', DateTime.now().toUtc().toIso8601String())
+            .gt('ends_at', DateTime.now().toUtc().toIso8601String())
+            .order('ends_at', ascending: false)
+            .limit(1),
       ]);
       final profile = results[2] as Map<String, dynamic>?;
+      final activeSubscriptions = results[3] as List;
       final categories = (results[0] as List).cast<Map<String, dynamic>>();
       final wilayas = (results[1] as List).cast<Map<String, dynamic>>();
       List<Map<String, dynamic>> communes = [];
@@ -89,6 +99,9 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         _available = profile?['is_available'] as bool? ?? true;
         _trialStartedAt = DateTime.tryParse(profile?['trial_started_at']?.toString() ?? '');
         _trialEndsAt = DateTime.tryParse(profile?['trial_ends_at']?.toString() ?? '');
+        _paidSubscriptionEndsAt = activeSubscriptions.isEmpty
+            ? null
+            : DateTime.tryParse(activeSubscriptions.first['ends_at']?.toString() ?? '');
         _loading = false;
       });
     } catch (_) {
@@ -201,7 +214,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                   const SizedBox(height: 20),
                   if (_error != null) _FeedbackBox(message: _error!, isError: true),
                   if (_notice != null) _FeedbackBox(message: _notice!, isError: false),
-                  _TrialStatusCard(startedAt: _trialStartedAt, endsAt: _trialEndsAt, french: fr),
+                  _TrialStatusCard(startedAt: _trialStartedAt, endsAt: _trialEndsAt, paidEndsAt: _paidSubscriptionEndsAt, french: fr),
                   const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
@@ -297,11 +310,13 @@ class _TrialStatusCard extends StatelessWidget {
   const _TrialStatusCard({
     required this.startedAt,
     required this.endsAt,
+    required this.paidEndsAt,
     required this.french,
   });
 
   final DateTime? startedAt;
   final DateTime? endsAt;
+  final DateTime? paidEndsAt;
   final bool french;
 
   String _date(DateTime value) {
@@ -312,30 +327,39 @@ class _TrialStatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
+    final paidActive = paidEndsAt != null && paidEndsAt!.isAfter(now);
     final active = endsAt != null && endsAt!.isAfter(now);
     final started = startedAt != null;
     final remainingDays = active
         ? (endsAt!.difference(now).inHours + 23) ~/ 24
         : 0;
-    final title = !started
-        ? (french ? 'Essai gratuit de 7 jours' : 'فترة تجريبية مجانية لمدة 7 أيام')
-        : active
+    final title = paidActive
+        ? (french ? 'Abonnement actif' : 'اشتراك مدفوع نشط')
+        : !started
+            ? (french ? 'Essai gratuit de 7 jours' : 'فترة تجريبية مجانية لمدة 7 أيام')
+            : active
             ? (french ? 'Période d’essai active' : 'الفترة التجريبية مفعّلة')
             : (french ? 'Période d’essai terminée' : 'انتهت الفترة التجريبية');
-    final detail = !started
+    final detail = paidActive
         ? (french
-            ? 'Elle commence automatiquement à la création de votre profil professionnel.'
-            : 'تبدأ تلقائياً عند إنشاء ملفك المهني لأول مرة.')
-        : active
+            ? 'Votre abonnement est actif jusqu’au ${_date(paidEndsAt!)}.'
+            : 'اشتراكك مفعّل إلى غاية: ${_date(paidEndsAt!)}.')
+        : !started
+            ? (french
+                ? 'Elle commence automatiquement à la création de votre profil professionnel.'
+                : 'تبدأ تلقائياً عند إنشاء ملفك المهني لأول مرة.')
+            : active
             ? (french
                 ? 'Il vous reste $remainingDays jour(s). Fin : ${_date(endsAt!)}.'
                 : 'باقي لك $remainingDays يوم. تنتهي في: ${_date(endsAt!)}.')
             : (french
                 ? 'Activez un abonnement pour retrouver votre visibilité auprès des clients.'
                 : 'فعّل اشتراكاً مدفوعاً لاستعادة ظهورك أمام الزبائن.');
-    final color = !started
+    final color = paidActive
         ? const Color(0xFF0E5A41)
-        : active
+        : !started
+            ? const Color(0xFF0E5A41)
+            : active
             ? const Color(0xFF0E5A41)
             : const Color(0xFF9D4B16);
 
@@ -350,7 +374,7 @@ class _TrialStatusCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
-            active || !started ? Icons.workspace_premium_outlined : Icons.lock_clock_outlined,
+            paidActive || active || !started ? Icons.workspace_premium_outlined : Icons.lock_clock_outlined,
             color: color,
             size: 28,
           ),
@@ -362,7 +386,7 @@ class _TrialStatusCard extends StatelessWidget {
                 Text(title, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 16)),
                 const SizedBox(height: 5),
                 Text(detail, style: const TextStyle(height: 1.5, color: Colors.black54)),
-                if (started && endsAt != null) ...[
+                if (!paidActive && started && endsAt != null) ...[
                   const SizedBox(height: 5),
                   Text(
                     french ? 'Début : ${_date(startedAt!)}' : 'تاريخ البداية: ${_date(startedAt!)}',
