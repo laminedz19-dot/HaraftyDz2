@@ -105,7 +105,12 @@ class _AuthGateState extends State<AuthGate> {
         }
         final role = snapshot.data!;
         if (role == 'customer') {
-          return CustomerDirectoryScreen(onLocaleChanged: widget.onLocaleChanged);
+          return CustomerDirectoryScreen(
+            onLocaleChanged: widget.onLocaleChanged,
+            onRoleChanged: () {
+              if (mounted) setState(() => _authRevision++);
+            },
+          );
         }
         if (role == 'artisan') {
           return ArtisanProfileScreen(
