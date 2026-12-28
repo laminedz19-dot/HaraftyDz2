@@ -208,9 +208,9 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                           SizedBox(
                             width: double.infinity,
                             child: FilledButton.icon(
-                              onPressed: (isGuest || _sending) ? null : () => _requestService(service),
-                              icon: Icon(isGuest ? Icons.lock_outline_rounded : Icons.send_rounded),
-                              label: Text(isGuest
+                              onPressed: (widget.isGuest || _sending) ? null : () => _requestService(service),
+                              icon: Icon(widget.isGuest ? Icons.lock_outline_rounded : Icons.send_rounded),
+                              label: Text(widget.isGuest
                                   ? (fr ? 'Sign in to request this service' : 'سجّل الدخول لطلب هذه الخدمة')
                                   : (fr ? 'Request this service' : 'اطلب هذه الخدمة')),
                               style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
