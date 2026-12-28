@@ -42,6 +42,9 @@ class _SignInScreenState extends State<SignInScreen> {
     if (raw.contains('email not confirmed')) {
       return _msg('يرجى تأكيد بريدك الإلكتروني أولاً.', 'Veuillez d’abord confirmer votre adresse e-mail.');
     }
+    if (raw.contains('invalid api key') || raw.contains('invalid_api_key') || raw.contains('unauthorized')) {
+      return _msg('تعذّر الاتصال بخدمة الحسابات بسبب إعدادات التطبيق. حدّث التطبيق إلى آخر نسخة أو تواصل مع الدعم.', 'Connexion au service des comptes impossible à cause de la configuration. Mettez l’application à jour ou contactez l’assistance.');
+    }
     return _msg('تعذّر إتمام العملية. حاول مجدداً بعد قليل.', 'Opération impossible. Réessayez dans quelques instants.');
   }
 
