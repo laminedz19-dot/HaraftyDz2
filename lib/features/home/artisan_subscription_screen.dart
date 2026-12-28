@@ -20,8 +20,9 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
 
   List<Map<String, dynamic>> _plans = [];
   List<Map<String, dynamic>> _requests = [];
+  List<Map<String, dynamic>> _paymentMethods = [];
   String? _selectedPlanId;
-  String _paymentMethod = 'ccp';
+  String? _paymentMethod;
   XFile? _receipt;
   bool _loading = true;
   bool _submitting = false;
@@ -30,6 +31,13 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
 
   bool get _fr => AppText.isFrench(context);
   bool get _hasPending => _requests.any((row) => row['status'] == 'pending_review');
+
+  Map<String, dynamic>? get _selectedPaymentMethod {
+    for (final method in _paymentMethods) {
+      if (method['code']?.toString() == _paymentMethod) return method;
+    }
+    return null;
+  }
 
   @override
   void initState() {
@@ -57,6 +65,10 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
             .eq('artisan_id', userId)
             .order('created_at', ascending: false)
             .limit(10),
+        _client.from('payment_methods')
+            .select('code,name_ar,name_fr,account_holder,account_identifier,instructions_ar,instructions_fr')
+            .eq('is_enabled', true)
+            .order('code'),
       ]);
       final plans = (results[0] as List)
           .cast<Map<String, dynamic>>()
@@ -66,6 +78,10 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
       setState(() {
         _plans = plans;
         _requests = (results[1] as List).cast<Map<String, dynamic>>();
+        _paymentMethods = (results[2] as List).cast<Map<String, dynamic>>();
+        if (_paymentMethod == null || !_paymentMethods.any((method) => method['code'] == _paymentMethod)) {
+          _paymentMethod = _paymentMethods.isEmpty ? null : _paymentMethods.first['code'].toString();
+        }
         if (_selectedPlanId == null ||
             !plans.any((plan) => plan['id'].toString() == _selectedPlanId)) {
           _selectedPlanId = plans.isEmpty ? null : plans.first['id'].toString();
@@ -128,6 +144,12 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
       setState(() => _error = _fr
           ? 'Choose an available subscription plan.'
           : 'اختر خطة اشتراك متاحة.');
+      return;
+    }
+    if (_paymentMethod == null) {
+      setState(() => _error = _fr
+          ? 'No payment method is currently available.'
+          : 'لا توجد طريقة دفع مفعّلة حالياً.');
       return;
     }
     if (_transaction.text.trim().isEmpty) {
@@ -233,6 +255,7 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
   @override
   Widget build(BuildContext context) {
     final fr = _fr;
+    final payment = _selectedPaymentMethod;
     return Directionality(
       textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
@@ -303,20 +326,58 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
                     const SizedBox(height: 16),
                     Text(fr ? 'Payment details' : 'معلومات الدفع', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 10),
-                    DropdownButtonFormField<String>(
-                      value: _paymentMethod,
-                      decoration: InputDecoration(
-                        labelText: fr ? 'Payment method' : 'طريقة الدفع',
-                        border: const OutlineInputBorder(),
+                    if (_paymentMethods.isEmpty)
+                      _SubscriptionMessage(
+                        message: fr
+                            ? 'No payment method is enabled yet. Please contact the administrator.'
+                            : 'لم يتم تفعيل أي طريقة دفع بعد. يرجى التواصل مع المشرف.',
+                        error: false,
+                      )
+                    else ...[
+                      DropdownButtonFormField<String>(
+                        value: _paymentMethod,
+                        decoration: InputDecoration(
+                          labelText: fr ? 'Payment method' : 'طريقة الدفع',
+                          border: const OutlineInputBorder(),
+                        ),
+                        items: _paymentMethods.map((method) => DropdownMenuItem<String>(
+                          value: method['code'].toString(),
+                          child: Text(fr ? method['name_fr'].toString() : method['name_ar'].toString()),
+                        )).toList(),
+                        onChanged: _hasPending ? null : (value) {
+                          setState(() => _paymentMethod = value);
+                        },
                       ),
-                      items: [
-                        DropdownMenuItem(value: 'ccp', child: Text(fr ? 'CCP' : 'بريد الجزائر CCP')),
-                        DropdownMenuItem(value: 'baridimob', child: Text(fr ? 'BaridiMob' : 'بريدي موب')),
+                      if (payment != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(color: const Color(0xFFE8E3D8)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(fr ? 'Transfer to this account' : 'حوّل المبلغ إلى الحساب التالي',
+                                  style: const TextStyle(fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 8),
+                              Text(fr ? 'Account holder: ${payment['account_holder']}' : 'صاحب الحساب: ${payment['account_holder']}'),
+                              SelectableText(
+                                payment['account_identifier']?.toString() ?? '',
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0E5A41)),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                (fr ? payment['instructions_fr'] : payment['instructions_ar'])?.toString() ?? '',
+                                style: const TextStyle(height: 1.5, color: Colors.black54),
+                              ),
+                            ],
+                          ),
+                        ),
                       ],
-                      onChanged: _hasPending ? null : (value) {
-                        if (value != null) setState(() => _paymentMethod = value);
-                      },
-                    ),
+                    ],
                     const SizedBox(height: 12),
                     TextField(
                       controller: _transaction,
@@ -337,7 +398,7 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
                     SizedBox(
                       height: 50,
                       child: FilledButton.icon(
-                        onPressed: _submitting || _hasPending || _plans.isEmpty ? null : _submit,
+                        onPressed: _submitting || _hasPending || _plans.isEmpty || _paymentMethods.isEmpty ? null : _submit,
                         icon: _submitting
                             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                             : const Icon(Icons.lock_open_rounded),
