@@ -43,6 +43,8 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
       db.from('artisan_verification_requests').select('id').eq('status', 'pending'),
       db.from('reports').select('id').inFilter('status', ['open', 'under_review']),
       db.from('account_deletion_requests').select('id').eq('status', 'requested'),
+      db.from('artisan_profiles').select('user_id').not('trial_started_at', 'is', null).gt('trial_ends_at', DateTime.now().toUtc().toIso8601String()),
+      db.from('artisan_profiles').select('user_id').not('trial_started_at', 'is', null).lt('trial_ends_at', DateTime.now().toUtc().toIso8601String()),
     ]);
     return {
       'users': (results[0] as List).length,
@@ -51,6 +53,8 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
       'verification': (results[3] as List).length,
       'reports': (results[4] as List).length,
       'deletions': (results[5] as List).length,
+      'activeTrials': (results[6] as List).length,
+      'expiredTrials': (results[7] as List).length,
     };
   }
 
@@ -176,6 +180,8 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
                       children: [
                         _StatCard(icon: Icons.people_outline, label: fr ? 'Utilisateurs' : 'المستخدمون', value: data['users']!),
                         _StatCard(icon: Icons.handyman_outlined, label: fr ? 'Artisans' : 'الحرفيون', value: data['artisans']!),
+                        _StatCard(icon: Icons.hourglass_bottom_rounded, label: fr ? 'Active trials' : 'فترات تجريبية نشطة', value: data['activeTrials']!),
+                        _StatCard(icon: Icons.hourglass_disabled_rounded, label: fr ? 'Expired trials' : 'فترات تجريبية منتهية', value: data['expiredTrials']!),
                         _StatCard(icon: Icons.receipt_long_outlined, label: fr ? 'Abonnements à vérifier' : 'اشتراكات تنتظر المراجعة', value: data['subscriptions']!),
                         _StatCard(icon: Icons.verified_user_outlined, label: fr ? 'Vérifications en attente' : 'طلبات توثيق معلقة', value: data['verification']!),
                         _StatCard(icon: Icons.flag_outlined, label: fr ? 'Signalements ouverts' : 'بلاغات مفتوحة', value: data['reports']!),
