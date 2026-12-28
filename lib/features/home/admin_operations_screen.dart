@@ -207,6 +207,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
             'price_dzd': price,
             'is_active': active,
             'updated_by': _client.auth.currentUser!.id,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', id)
           .select('id');
@@ -321,6 +322,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
           .update({
             ...values,
             'updated_by': _client.auth.currentUser!.id,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', id)
           .select('id');
