@@ -362,14 +362,31 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
     setState(() => _updatingId = id);
     try {
       final now = DateTime.now().toUtc();
+      var subscriptionStart = now;
+      if (approve) {
+        final existing = await _client
+            .from('artisan_subscriptions')
+            .select('ends_at')
+            .eq('artisan_id', row['artisan_id'])
+            .eq('status', 'approved')
+            .gt('ends_at', now.toIso8601String())
+            .order('ends_at', ascending: false)
+            .limit(1);
+        if (existing.isNotEmpty) {
+          final latestEnd = DateTime.tryParse(existing.first['ends_at']?.toString() ?? '');
+          if (latestEnd != null && latestEnd.isAfter(subscriptionStart)) {
+            subscriptionStart = latestEnd.toUtc();
+          }
+        }
+      }
       final changes = <String, dynamic>{
         'status': approve ? 'approved' : 'rejected',
         'reviewed_by': _client.auth.currentUser!.id,
         'reviewed_at': now.toIso8601String(),
         if (approve) ...{
-          'starts_at': now.toIso8601String(),
+          'starts_at': subscriptionStart.toIso8601String(),
           'ends_at': _addMonthsClamped(
-            now,
+            subscriptionStart,
             (row['duration_months'] as num?)?.toInt() ?? 1,
           ).toIso8601String(),
           'rejection_reason': null,
