@@ -53,7 +53,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
   Future<List<dynamic>> _loadArtisans() async {
     var query = _client
         .from('artisan_profiles')
-        .select('user_id,bio,experience_years,is_available,verified_at,profiles!inner(display_name),categories(name_ar,name_fr),wilayas(name_ar,name_fr),communes(name_ar,name_fr)')
+        .select('user_id,bio,experience_years,is_available,verified_at,profiles!inner(display_name),categories(name_ar,name_fr),wilayas(name_ar,name_fr),communes(name_ar,name_fr),artisan_services(title,is_active)')
         .eq('is_available', true);
     if (_wilayaId != null) query = query.eq('wilaya_id', _wilayaId!);
     if (_communeId != null) query = query.eq('commune_id', _communeId!);
@@ -281,7 +281,12 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                         final name = profile?['display_name']?.toString().toLowerCase() ?? '';
                         final bio = row['bio']?.toString().toLowerCase() ?? '';
                         final profession = _name(category, fr).toLowerCase();
-                        return term.isEmpty || name.contains(term) || bio.contains(term) || profession.contains(term);
+                        final services = (row['artisan_services'] as List<dynamic>? ?? [])
+                            .whereType<Map<String, dynamic>>()
+                            .where((service) => service['is_active'] == true)
+                            .map((service) => service['title']?.toString().toLowerCase() ?? '')
+                            .join(' ');
+                        return term.isEmpty || name.contains(term) || bio.contains(term) || profession.contains(term) || services.contains(term);
                       }).toList();
                       if (artisans.isEmpty) {
                         return _MessageState(
