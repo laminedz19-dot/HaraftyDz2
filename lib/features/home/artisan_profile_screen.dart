@@ -31,6 +31,8 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
   String? _wilayaId;
   String? _communeId;
   bool _available = true;
+  DateTime? _trialStartedAt;
+  DateTime? _trialEndsAt;
   bool _loading = true;
   bool _saving = false;
   String? _error;
@@ -60,7 +62,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
       final results = await Future.wait([
         _client.from('categories').select('id,name_ar,name_fr').eq('is_active', true).order('name_ar'),
         _client.from('wilayas').select('id,code,name_ar,name_fr').eq('is_active', true).order('code'),
-        _client.from('artisan_profiles').select('category_id,bio,experience_years,wilaya_id,commune_id,is_available').eq('user_id', userId).maybeSingle(),
+        _client.from('artisan_profiles').select('category_id,bio,experience_years,wilaya_id,commune_id,is_available,trial_started_at,trial_ends_at').eq('user_id', userId).maybeSingle(),
       ]);
       final profile = results[2] as Map<String, dynamic>?;
       final categories = (results[0] as List).cast<Map<String, dynamic>>();
@@ -82,6 +84,8 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         _bio.text = profile?['bio']?.toString() ?? '';
         _experience.text = profile?['experience_years']?.toString() ?? '';
         _available = profile?['is_available'] as bool? ?? true;
+        _trialStartedAt = DateTime.tryParse(profile?['trial_started_at']?.toString() ?? '');
+        _trialEndsAt = DateTime.tryParse(profile?['trial_ends_at']?.toString() ?? '');
         _loading = false;
       });
     } catch (_) {
@@ -129,7 +133,18 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         'commune_id': _communeId,
         'is_available': _available,
       }, onConflict: 'user_id');
-      if (mounted) setState(() => _notice = _fr ? 'Profil professionnel enregistré.' : 'تم حفظ ملفك المهني بنجاح.');
+      final trial = await _client
+          .from('artisan_profiles')
+          .select('trial_started_at,trial_ends_at')
+          .eq('user_id', _client.auth.currentUser!.id)
+          .single();
+      if (mounted) {
+        setState(() {
+          _trialStartedAt = DateTime.tryParse(trial['trial_started_at']?.toString() ?? '');
+          _trialEndsAt = DateTime.tryParse(trial['trial_ends_at']?.toString() ?? '');
+          _notice = _fr ? 'Profil professionnel enregistré.' : 'تم حفظ ملفك المهني بنجاح.';
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _error = _fr ? 'Enregistrement impossible. Vérifiez les champs et réessayez.' : 'تعذّر حفظ الملف. تحقق من المعلومات ثم أعد المحاولة.');
     } finally {
@@ -182,6 +197,8 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                   const SizedBox(height: 20),
                   if (_error != null) _FeedbackBox(message: _error!, isError: true),
                   if (_notice != null) _FeedbackBox(message: _notice!, isError: false),
+                  _TrialStatusCard(startedAt: _trialStartedAt, endsAt: _trialEndsAt, french: fr),
+                  const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     value: _categoryId,
                     isExpanded: true,
