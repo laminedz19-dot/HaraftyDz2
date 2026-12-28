@@ -73,6 +73,12 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
     }
   }
 
+  String _shortId(dynamic value) {
+    final id = value?.toString() ?? '';
+    if (id.isEmpty) return '—';
+    return id.length > 8 ? '${id.substring(0, 8)}…' : id;
+  }
+
   String _status(String value) {
     if (_fr) {
       switch (value) {
@@ -160,7 +166,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
                                       children: [
                                         Row(children: [
                                           Expanded(child: Text(
-                                            fr ? 'Signalement #${report['id'].toString().substring(0, 8)}' : 'بلاغ #${report['id'].toString().substring(0, 8)}',
+                                            fr ? 'Signalement #${_shortId(report['id'])}' : 'بلاغ #${_shortId(report['id'])}',
                                             style: const TextStyle(fontWeight: FontWeight.bold),
                                           )),
                                           Chip(label: Text(_status(status))),
@@ -176,7 +182,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
                                         if (target != null) ...[
                                           const SizedBox(height: 8),
                                           Text(
-                                            fr ? 'Utilisateur concerné: ${target.substring(0, 8)}…' : 'المستخدم المعني: ${target.substring(0, 8)}…',
+                                            fr ? 'Utilisateur concerné: ${_shortId(target)}' : 'المستخدم المعني: ${_shortId(target)}',
                                             style: const TextStyle(fontSize: 12, color: Colors.black54),
                                           ),
                                         ],
