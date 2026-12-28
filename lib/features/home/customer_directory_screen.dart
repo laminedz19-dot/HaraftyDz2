@@ -357,6 +357,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                                             location: location,
                                             onLocaleChanged: widget.onLocaleChanged,
                                             isGuest: widget.isGuest,
+                                            onRequireSignIn: widget.onRequireSignIn,
                                           ),
                                         ),
                                       ),
