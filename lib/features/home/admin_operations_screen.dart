@@ -477,6 +477,24 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
                       if ((row['admin_note'] ?? '').toString().trim().isNotEmpty)
                         Text(fr ? 'Admin note: ${row['admin_note']}' : 'ملاحظة المشرف: ${row['admin_note']}'),
                       if (pending) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.info_outline, size: 18, color: Color(0xFF8A641B)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  fr
+                                      ? 'Approval records the decision only; it does not automatically delete the account.'
+                                      : 'الموافقة تسجّل القرار فقط، ولا تحذف الحساب تلقائياً.',
+                                  style: const TextStyle(fontSize: 12, color: Color(0xFF765719), height: 1.4),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                         const SizedBox(height: 12),
                         Row(children: [
                           Expanded(child: OutlinedButton(
