@@ -11,10 +11,12 @@ class ArtisanProfileScreen extends StatefulWidget {
     super.key,
     required this.displayName,
     required this.onLocaleChanged,
+    this.onArtisanActivated,
   });
 
   final String displayName;
   final ValueChanged<Locale> onLocaleChanged;
+  final VoidCallback? onArtisanActivated;
 
   @override
   State<ArtisanProfileScreen> createState() => _ArtisanProfileScreenState();
@@ -145,6 +147,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
           _trialEndsAt = DateTime.tryParse(trial['trial_ends_at']?.toString() ?? '');
           _notice = _fr ? 'Profil professionnel enregistré.' : 'تم حفظ ملفك المهني بنجاح.';
         });
+        widget.onArtisanActivated?.call();
       }
     } catch (_) {
       if (mounted) setState(() => _error = _fr ? 'Enregistrement impossible. Vérifiez les champs et réessayez.' : 'تعذّر حفظ الملف. تحقق من المعلومات ثم أعد المحاولة.');
