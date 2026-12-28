@@ -117,7 +117,22 @@ jobs:
           grep -n 'android:scheme="dz.harafty.haraftydz2"' "$MANIFEST"
           grep -n 'android:host="reset-password"' "$MANIFEST"
           echo "Android password recovery deep link configured and verified."
-          
+
+      - name: Configure iOS receipt photo permission
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+
+          path = Path("ios/Runner/Info.plist")
+          data = plistlib.loads(path.read_bytes())
+          data["NSPhotoLibraryUsageDescription"] = (
+              "اختر صورة وصل الدفع لإرفاقها بطلب الاشتراك في حرفتي DZ."
+          )
+          path.write_bytes(plistlib.dumps(data, fmt=plistlib.FMT_XML, sort_keys=False))
+          print("iOS photo-library usage description configured.")
+          PY
+
       - name: Install dependencies
         run: flutter pub get
 
