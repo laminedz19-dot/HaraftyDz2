@@ -142,6 +142,19 @@ begin
         raise exception 'This booking request has expired'
           using errcode = '23514';
       end if;
+      if new.status = 'confirmed' then
+        select r.customer_id, r.artisan_id
+          into request_customer_id, request_artisan_id
+        from public.service_requests r
+        where r.id = old.request_id
+          and r.status in ('accepted', 'in_progress');
+        if not found
+           or request_customer_id is distinct from old.customer_id
+           or request_artisan_id is distinct from old.artisan_id then
+          raise exception 'The service request is no longer eligible for booking'
+            using errcode = '23514';
+        end if;
+      end if;
     elsif actor_id = old.artisan_id
        and old.status = 'confirmed'
        and new.status = 'completed' then
