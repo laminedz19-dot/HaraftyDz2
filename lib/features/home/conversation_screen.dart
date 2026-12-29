@@ -142,6 +142,36 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
   }
 
+  List<Map<String, dynamic>> _mergeMessages(
+    List<Map<String, dynamic>> fetched,
+    List<Map<String, dynamic>> realtime,
+  ) {
+    final merged = <String, Map<String, dynamic>>{};
+    for (final row in fetched) {
+      final id = row['id']?.toString();
+      if (id != null && id.isNotEmpty) merged[id] = Map<String, dynamic>.from(row);
+    }
+    for (final row in realtime) {
+      final id = row['id']?.toString();
+      if (id == null || id.isEmpty) continue;
+      final existing = merged[id];
+      if (existing == null) {
+        merged[id] = Map<String, dynamic>.from(row);
+      } else if (existing['read_at'] == null && row['read_at'] != null) {
+        existing['read_at'] = row['read_at'];
+      }
+    }
+    final result = merged.values.toList()
+      ..sort((a, b) {
+        final left = DateTime.tryParse(a['created_at']?.toString() ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+        final right = DateTime.tryParse(b['created_at']?.toString() ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+        return left.compareTo(right);
+      });
+    return result;
+  }
+
   Future<void> _load() async {
     final currentUser = _client.auth.currentUser;
     if (currentUser == null) {
@@ -174,6 +204,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
         throw StateError('Conversation not available for this request.');
       }
       final id = conversation['id'].toString();
+
+      // Start listening before the initial query so messages arriving during
+      // loading are captured and can be merged with the fetched snapshot.
+      await _subscribeToMessages(id);
       final rows = await _client
           .from('messages')
           .select('id,sender_id,body,created_at,read_at')
@@ -200,10 +234,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
       if (mounted) {
         setState(() {
           _conversationId = id;
-          _messages = rows.cast<Map<String, dynamic>>();
+          _messages = _mergeMessages(
+            rows.cast<Map<String, dynamic>>(),
+            _messages,
+          );
           _loading = false;
         });
-        await _subscribeToMessages(id);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (_scrollController.hasClients) {
             _scrollController.animateTo(
