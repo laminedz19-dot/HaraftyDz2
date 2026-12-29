@@ -44,6 +44,18 @@ class _ConversationScreenState extends State<ConversationScreen> {
   }
 
   Future<void> _load() async {
+    final currentUser = _client.auth.currentUser;
+    if (currentUser == null) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = _fr
+              ? 'Sign in to access your conversations.'
+              : 'سجّل الدخول للوصول إلى محادثاتك.';
+        });
+      }
+      return;
+    }
     setState(() { _loading = true; _error = null; });
     try {
       final conversation = await _client
@@ -60,7 +72,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
           .select('id,sender_id,body,created_at,read_at')
           .eq('conversation_id', id)
           .order('created_at');
-      final userId = _client.auth.currentUser?.id;
+      final userId = currentUser.id;
       final unread = rows.where((row) => row['sender_id'] != userId && row['read_at'] == null).map((row) => row['id']).toList();
       if (unread.isNotEmpty) {
         await _client.from('messages').update({'read_at': DateTime.now().toUtc().toIso8601String()}).inFilter('id', unread);
