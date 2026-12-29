@@ -43,4 +43,46 @@ void main() {
       );
     });
   });
+  group('subscriptionStartAfterCurrent', () {
+    test('starts now when there is no existing subscription', () {
+      final now = DateTime.utc(2027, 4, 10, 12);
+      expect(subscriptionStartAfterCurrent(now), now);
+    });
+
+    test('extends after the latest active subscription expiry', () {
+      final now = DateTime.utc(2027, 4, 10, 12);
+      final expiry = DateTime.utc(2027, 5, 20, 9);
+      expect(
+        subscriptionStartAfterCurrent(now, latestActiveEnd: expiry),
+        expiry,
+      );
+    });
+
+    test('starts now when the previous subscription has expired', () {
+      final now = DateTime.utc(2027, 4, 10, 12);
+      final expiry = DateTime.utc(2027, 4, 10, 11);
+      expect(
+        subscriptionStartAfterCurrent(now, latestActiveEnd: expiry),
+        now,
+      );
+    });
+
+    test('starts now when previous expiry equals now', () {
+      final now = DateTime.utc(2027, 4, 10, 12);
+      expect(
+        subscriptionStartAfterCurrent(now, latestActiveEnd: now),
+        now,
+      );
+    });
+
+    test('normalizes a local-time expiry to UTC', () {
+      final now = DateTime.utc(2027, 4, 10, 12);
+      final expiry = DateTime(2027, 4, 10, 16);
+      expect(
+        subscriptionStartAfterCurrent(now, latestActiveEnd: expiry),
+        expiry.toUtc(),
+      );
+    });
+  });
+
 }
