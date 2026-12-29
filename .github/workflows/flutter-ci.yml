@@ -1,0 +1,212 @@
+name: Flutter CI
+
+on:
+  push:
+    branches:
+      - rebuild-from-scratch
+  pull_request:
+    branches:
+      - rebuild-from-scratch
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android clean build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate fresh native platform projects
+        run: |
+          set -euo pipefail
+          rm -rf android ios /tmp/harafty-platform
+          mkdir -p /tmp/harafty-platform
+          flutter create --platforms=android,ios --org dz.harafty --project-name haraftydz2 /tmp/harafty-platform
+          cp -R /tmp/harafty-platform/android ./android
+          cp -R /tmp/harafty-platform/ios ./ios
+          echo '---- Generated Android entry points ----'
+          find android/app/src/main -maxdepth 5 -type f -print
+          echo '---- Verify Android embedding ----'
+          if grep -RniE 'io\\.flutter\\.app\\.(FlutterActivity|FlutterApplication)|android:name="io\\.flutter\\.app' android/app/src/main; then
+            echo 'Legacy Android v1 embedding reference found in generated project.'
+            exit 1
+          fi
+          grep -RniE 'FlutterActivity|FlutterApplication' android/app/src/main || true
+
+      - name: Configure Android password recovery deep link
+        run: |
+          set -euo pipefail
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          source = path.read_text()
+          source = re.sub(
+              r'android:name="io\\.flutter\\.app\\.FlutterApplication"',
+              'android:name="${applicationName}"',
+              source,
+          )
+          source = re.sub(
+              r'<meta-data\\s+android:name="flutterEmbedding"\\s+android:value="[^"]+"\\s*/>',
+              '',
+              source,
+          )
+          if "android:name=" not in source:
+              raise SystemExit("Manifest lost Android namespace attributes")
+          application_end = source.find(">", source.find("<application"))
+          if application_end < 0:
+              raise SystemExit("Application element is malformed")
+          source = (
+              source[:application_end + 1]
+              + '\\n        <meta-data android:name="flutterEmbedding" android:value="2" />'
+              + source[application_end + 1:]
+          )
+
+          # Register the app's password-recovery callback on MainActivity.
+          scheme = "dz.harafty.haraftydz2"
+          host = "reset-password"
+          if f'android:scheme="{scheme}"' not in source:
+              main_activity_marker = 'android:name=".MainActivity"'
+              marker_position = source.find(main_activity_marker)
+              if marker_position < 0:
+                  raise SystemExit("Generated MainActivity declaration was not found")
+              activity_start = source.rfind("<activity", 0, marker_position)
+              activity_end = source.find("</activity>", marker_position)
+              if activity_start < 0 or activity_end < 0:
+                  raise SystemExit("Could not locate the MainActivity XML block")
+              deep_link_filter = f'''
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <category android:name="android.intent.category.BROWSABLE" />
+                      <data android:scheme="{scheme}" android:host="{host}" />
+                  </intent-filter>
+              '''
+              source = source[:activity_end] + deep_link_filter + source[activity_end:]
+
+          path.write_text(source)
+          print(source)
+          if 'android:name="flutterEmbedding" android:value="2"' not in source:
+              raise SystemExit("Embedding v2 metadata not present in raw manifest")
+          if 'android:name="io.flutter.app.FlutterApplication"' in source:
+              raise SystemExit("Legacy FlutterApplication remains in manifest")
+          PY
+          echo "---- Verify manifest using Flutter's exact embedding detector ----"
+          FLUTTER_PROJECT_FILE="$(dirname "$(dirname "$(which flutter)")")/packages/flutter_tools/lib/src/project.dart"
+          grep -n -A85 'AndroidEmbeddingVersionResult computeEmbeddingVersion' "$FLUTTER_PROJECT_FILE" | head -90 || true
+          grep -n 'flutterEmbedding' "$MANIFEST"
+          grep -n 'io.flutter.app.FlutterApplication' "$MANIFEST" && exit 1 || true
+          grep -n 'android:scheme="dz.harafty.haraftydz2"' "$MANIFEST"
+          grep -n 'android:host="reset-password"' "$MANIFEST"
+          echo "Android password recovery deep link configured and verified."
+
+      - name: Configure iOS receipt photo permission
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+
+          path = Path("ios/Runner/Info.plist")
+          data = plistlib.loads(path.read_bytes())
+          data["NSPhotoLibraryUsageDescription"] = (
+              "اختر صورة وصل الدفع لإرفاقها بطلب الاشتراك في حرفتي DZ."
+          )
+          path.write_bytes(plistlib.dumps(data, fmt=plistlib.FMT_XML, sort_keys=False))
+          print("iOS photo-library usage description configured.")
+          PY
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test
+
+      - name: Diagnose Android plugins
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          metadata = Path(".flutter-plugins-dependencies")
+          if metadata.exists():
+              data = json.loads(metadata.read_text())
+              for plugin in data.get("plugins", {}).get("android", []):
+                  print("ANDROID PLUGIN:", plugin.get("name"), plugin.get("path"))
+          else:
+              print("Flutter plugin metadata file is missing")
+          for pubspec in Path.home().joinpath(".pub-cache/hosted").rglob("pubspec.yaml"):
+              try:
+                  content = pubspec.read_text(errors="ignore")
+              except OSError:
+                  continue
+              if "androidPackage:" in content or "android_package:" in content:
+                  print("LEGACY PLUGIN DECLARATION:", pubspec)
+                  for line in content.splitlines():
+                      if "androidPackage:" in line or "android_package:" in line:
+                          print("  ", line.strip())
+          PY
+      - name: Build Android debug APK
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -uo pipefail
+          : "${SUPABASE_URL:?Missing SUPABASE_URL GitHub secret}"
+          : "${SUPABASE_PUBLISHABLE_KEY:?Missing SUPABASE_PUBLISHABLE_KEY GitHub secret}"
+          status=1
+          for attempt in 1 2 3; do
+            echo "---- APK build attempt ${attempt}/3 ----"
+            set +e
+            flutter build apk --debug --verbose \
+              --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+              --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" 2>&1 | tee "/tmp/flutter-build-${attempt}.log"
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -eq 0 ]; then
+              echo "APK build succeeded on attempt ${attempt}."
+              break
+            fi
+            if ! grep -qE 'HTTP response code: 429|status code 429|Too Many Requests|temporarily unavailable|Connection reset|Read timed out' "/tmp/flutter-build-${attempt}.log"; then
+              echo "Build failed for a non-transient reason; not retrying."
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Transient Maven/network rate limit detected. Retrying in ${delay}s..."
+              sleep "$delay"
+            fi
+          done
+          echo "---- Android embedding diagnostics ----"
+          grep -ni -C 5 -E 'v1 embedding|legacy|Android v1|deprecated' /tmp/flutter-build-*.log | tail -100 || true
+          exit "$status"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: harafty-dz-auth-foundation-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
