@@ -181,13 +181,14 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                 onPressed: _openArtisanRegistration,
                 icon: const Icon(Icons.handyman_outlined),
               ),
-            IconButton(
-              tooltip: fr ? 'Notifications' : 'الإشعارات',
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => NotificationsScreen(onLocaleChanged: widget.onLocaleChanged),
-              )),
-              icon: const Icon(Icons.notifications_outlined),
-            ),
+            if (!widget.isGuest)
+              IconButton(
+                tooltip: fr ? 'Notifications' : 'الإشعارات',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => NotificationsScreen(onLocaleChanged: widget.onLocaleChanged),
+                )),
+                icon: const Icon(Icons.notifications_outlined),
+              ),
             TextButton(
               onPressed: () => widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr')),
               child: Text(fr ? 'العربية' : 'Français', style: const TextStyle(color: Colors.white)),
