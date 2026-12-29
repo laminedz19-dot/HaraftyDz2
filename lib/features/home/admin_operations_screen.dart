@@ -363,7 +363,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
     setState(() => _updatingId = id);
     try {
       final now = DateTime.now().toUtc();
-      var subscriptionStart = now;
+      DateTime? latestActiveEnd;
       if (approve) {
         final existing = await _client
             .from('artisan_subscriptions')
@@ -374,12 +374,15 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
             .order('ends_at', ascending: false)
             .limit(1);
         if (existing.isNotEmpty) {
-          final latestEnd = DateTime.tryParse(existing.first['ends_at']?.toString() ?? '');
-          if (latestEnd != null && latestEnd.isAfter(subscriptionStart)) {
-            subscriptionStart = latestEnd.toUtc();
-          }
+          latestActiveEnd = DateTime.tryParse(
+            existing.first['ends_at']?.toString() ?? '',
+          );
         }
       }
+      final subscriptionStart = subscriptionStartAfterCurrent(
+        now,
+        latestActiveEnd: latestActiveEnd,
+      );
       final changes = <String, dynamic>{
         'status': approve ? 'approved' : 'rejected',
         'reviewed_by': _client.auth.currentUser!.id,
