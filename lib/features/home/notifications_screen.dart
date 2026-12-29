@@ -19,12 +19,88 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   static const int _pageSize = 50;
   bool _hasMore = true;
   bool _loadingMore = false;
+  RealtimeChannel? _notificationChannel;
   bool get _fr => AppText.isFrench(context);
 
   @override
   void initState() {
     super.initState();
     _future = _load();
+    _subscribeToNotifications();
+  }
+
+  @override
+  void dispose() {
+    final channel = _notificationChannel;
+    if (channel != null) {
+      _client.removeChannel(channel);
+    }
+    super.dispose();
+  }
+
+  Future<void> _subscribeToNotifications() async {
+    final user = _client.auth.currentUser;
+    if (user == null || !mounted) return;
+    _notificationChannel = _client
+        .channel('notifications-${user.id}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'notifications',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'user_id',
+            value: user.id,
+          ),
+          callback: (payload) =>
+              _handleNotificationChange(payload, inserted: true),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'notifications',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'user_id',
+            value: user.id,
+          ),
+          callback: (payload) =>
+              _handleNotificationChange(payload, inserted: false),
+        )
+        .subscribe();
+  }
+
+  Future<void> _handleNotificationChange(
+    PostgresChangePayload payload, {
+    required bool inserted,
+  }) async {
+    if (!mounted || _client.auth.currentUser == null) return;
+    final row = Map<String, dynamic>.from(payload.newRecord);
+    final notificationId = row['id']?.toString();
+    if (notificationId == null || notificationId.isEmpty) return;
+
+    try {
+      final currentRows = await _future;
+      if (!mounted) return;
+      final index = currentRows.indexWhere(
+        (item) => item['id'].toString() == notificationId,
+      );
+
+      if (inserted) {
+        if (index != -1) return;
+        final updatedRows = [row, ...currentRows];
+        if (updatedRows.length > _pageSize) {
+          updatedRows.removeLast();
+        }
+        setState(() => _future = Future.value(updatedRows));
+      } else if (index != -1) {
+        final updatedRows = [...currentRows];
+        updatedRows[index] = row;
+        setState(() => _future = Future.value(updatedRows));
+      }
+    } catch (_) {
+      // A later refresh will recover if the list is currently unavailable.
+    }
   }
 
   Future<List<dynamic>> _load() async {
