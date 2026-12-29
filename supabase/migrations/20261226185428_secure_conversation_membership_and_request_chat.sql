@@ -79,4 +79,3 @@ drop trigger if exists create_conversation_for_service_request on public.service
 create trigger create_conversation_for_service_request
 after insert on public.service_requests
 for each row execute function public.create_conversation_for_service_request();
-;\n

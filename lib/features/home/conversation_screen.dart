@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -28,22 +30,235 @@ class _ConversationScreenState extends State<ConversationScreen> {
   bool _loading = true;
   bool _sending = false;
   String? _error;
+  RealtimeChannel? _messageChannel;
+  String? _subscribedConversationId;
+  StreamSubscription<AuthState>? _authSubscription;
+  String? _sessionUserId;
   bool get _fr => AppText.isFrench(context);
+
+  bool _isSameSignedInUser(String userId) =>
+      _client.auth.currentUser?.id == userId;
+
+  Future<void> _clearForChangedSession() async {
+    final channel = _messageChannel;
+    _messageChannel = null;
+    _subscribedConversationId = null;
+    if (channel != null) await _client.removeChannel(channel);
+    if (!mounted) return;
+    setState(() {
+      _conversationId = null;
+      _messages = [];
+      _loading = false;
+      _error = _fr
+          ? 'Your session changed. Sign in again to access this conversation.'
+          : 'تغيّرت جلسة الدخول. سجّل الدخول مجدداً للوصول إلى المحادثة.';
+    });
+  }
 
   @override
   void initState() {
     super.initState();
+    _sessionUserId = _client.auth.currentUser?.id;
+    _authSubscription = _client.auth.onAuthStateChange.listen((state) {
+      final nextUserId = state.session?.user.id;
+      if (nextUserId == _sessionUserId) return;
+      _sessionUserId = nextUserId;
+      if (nextUserId == null) {
+        _clearForChangedSession();
+      } else {
+        _clearForChangedSession().then((_) {
+          if (mounted && _client.auth.currentUser?.id == nextUserId) {
+            _load();
+          }
+        });
+      }
+    });
     _load();
   }
 
   @override
   void dispose() {
+    final channel = _messageChannel;
+    if (channel != null) {
+      _client.removeChannel(channel);
+    }
+    _authSubscription?.cancel();
     _message.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
+  Future<void> _subscribeToMessages(String conversationId) async {
+    if (_subscribedConversationId == conversationId) return;
+
+    if (!mounted || _client.auth.currentUser == null) return;
+
+    final previous = _messageChannel;
+    _messageChannel = null;
+    _subscribedConversationId = null;
+    if (previous != null) {
+      await _client.removeChannel(previous);
+    }
+    if (!mounted || _client.auth.currentUser == null) return;
+    _subscribedConversationId = conversationId;
+
+    final subscribed = Completer<void>();
+    final channel = _client
+        .channel('conversation-$conversationId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'messages',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'conversation_id',
+            value: conversationId,
+          ),
+          callback: (payload) => _handleRealtimeMessage(payload, inserted: true),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'messages',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'conversation_id',
+            value: conversationId,
+          ),
+          callback: (payload) => _handleRealtimeMessage(payload, inserted: false),
+        );
+    final activeChannel = channel.subscribe((status, error) {
+      if (status == RealtimeSubscribeStatus.subscribed) {
+        if (!subscribed.isCompleted) subscribed.complete();
+      } else if (status == RealtimeSubscribeStatus.channelError ||
+          status == RealtimeSubscribeStatus.timedOut ||
+          status == RealtimeSubscribeStatus.closed) {
+        if (!subscribed.isCompleted) {
+          subscribed.completeError(
+            StateError('Realtime subscription failed: $status $error'),
+          );
+        }
+      }
+    });
+
+    _messageChannel = activeChannel;
+
+    try {
+      await subscribed.future.timeout(const Duration(seconds: 12));
+    } catch (_) {
+      if (identical(_messageChannel, activeChannel)) {
+        final failedChannel = _messageChannel;
+        _messageChannel = null;
+        _subscribedConversationId = null;
+        if (failedChannel != null) await _client.removeChannel(failedChannel);
+      }
+      rethrow;
+    }
+  }
+
+  void _handleRealtimeMessage(
+    PostgresChangePayload payload, {
+    required bool inserted,
+  }) {
+    if (!mounted || _client.auth.currentUser == null) return;
+    final row = Map<String, dynamic>.from(payload.newRecord);
+    final messageId = row['id']?.toString();
+    if (messageId == null || messageId.isEmpty) return;
+
+    final index = _messages.indexWhere((message) => message['id'].toString() == messageId);
+    if (inserted) {
+      if (index == -1) {
+        setState(() => _messages.add(row));
+      }
+      final senderId = row['sender_id']?.toString();
+      final userId = _client.auth.currentUser?.id;
+      if (senderId != null && senderId != userId && row['read_at'] == null) {
+        final readAt = DateTime.now().toUtc().toIso8601String();
+        _markMessageRead(messageId, readAt);
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollController.hasClients) {
+          _scrollController.animateTo(
+            _scrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+    } else if (index != -1) {
+      setState(() => _messages[index]['read_at'] = row['read_at']);
+    }
+  }
+
+  Future<void> _markMessageRead(String messageId, String readAt) async {
+    try {
+      await _client
+          .from('messages')
+          .update({'read_at': readAt})
+          .eq('id', messageId);
+      if (!mounted) return;
+      final currentIndex = _messages.indexWhere(
+        (message) => message['id'].toString() == messageId,
+      );
+      if (currentIndex != -1 && _messages[currentIndex]['read_at'] == null) {
+        setState(() => _messages[currentIndex]['read_at'] = readAt);
+      }
+    } catch (_) {
+      // Keep the message unread locally if the server did not confirm the update.
+    }
+  }
+
+  List<Map<String, dynamic>> _mergeMessages(
+    List<Map<String, dynamic>> fetched,
+    List<Map<String, dynamic>> realtime,
+  ) {
+    final merged = <String, Map<String, dynamic>>{};
+    for (final row in fetched) {
+      final id = row['id']?.toString();
+      if (id != null && id.isNotEmpty) merged[id] = Map<String, dynamic>.from(row);
+    }
+    for (final row in realtime) {
+      final id = row['id']?.toString();
+      if (id == null || id.isEmpty) continue;
+      final existing = merged[id];
+      if (existing == null) {
+        merged[id] = Map<String, dynamic>.from(row);
+      } else if (existing['read_at'] == null && row['read_at'] != null) {
+        existing['read_at'] = row['read_at'];
+      }
+    }
+    final result = merged.values.toList()
+      ..sort((a, b) {
+        final left = DateTime.tryParse(a['created_at']?.toString() ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+        final right = DateTime.tryParse(b['created_at']?.toString() ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+        return left.compareTo(right);
+      });
+    return result;
+  }
+
   Future<void> _load() async {
+    final currentUser = _client.auth.currentUser;
+    if (currentUser == null) {
+      final channel = _messageChannel;
+      _messageChannel = null;
+      _subscribedConversationId = null;
+      if (channel != null) {
+        await _client.removeChannel(channel);
+      }
+      if (mounted) {
+        setState(() {
+          _conversationId = null;
+          _messages = [];
+          _loading = false;
+          _error = _fr
+              ? 'Sign in to access your conversations.'
+              : 'سجّل الدخول للوصول إلى محادثاتك.';
+        });
+      }
+      return;
+    }
     setState(() { _loading = true; _error = null; });
     try {
       final conversation = await _client
@@ -54,21 +269,45 @@ class _ConversationScreenState extends State<ConversationScreen> {
       if (conversation == null) {
         throw StateError('Conversation not available for this request.');
       }
+      if (!_isSameSignedInUser(currentUser.id)) return;
       final id = conversation['id'].toString();
+
+      // Start listening before the initial query so messages arriving during
+      // loading are captured and can be merged with the fetched snapshot.
+      await _subscribeToMessages(id);
+      if (!_isSameSignedInUser(currentUser.id)) return;
       final rows = await _client
           .from('messages')
           .select('id,sender_id,body,created_at,read_at')
           .eq('conversation_id', id)
           .order('created_at');
-      final userId = _client.auth.currentUser?.id;
-      final unread = rows.where((row) => row['sender_id'] != userId && row['read_at'] == null).map((row) => row['id']).toList();
+      if (!_isSameSignedInUser(currentUser.id)) return;
+      final userId = currentUser.id;
+      final unread = rows
+          .where((row) => row['sender_id'] != userId && row['read_at'] == null)
+          .map((row) => row['id'])
+          .toList();
       if (unread.isNotEmpty) {
-        await _client.from('messages').update({'read_at': DateTime.now().toUtc().toIso8601String()}).inFilter('id', unread);
+        final readAt = DateTime.now().toUtc().toIso8601String();
+        await _client
+            .from('messages')
+            .update({'read_at': readAt})
+            .inFilter('id', unread);
+        if (!_isSameSignedInUser(currentUser.id)) return;
+        final unreadIds = unread.map((id) => id.toString()).toSet();
+        for (final row in rows) {
+          if (unreadIds.contains(row['id'].toString())) {
+            row['read_at'] = readAt;
+          }
+        }
       }
       if (mounted) {
         setState(() {
           _conversationId = id;
-          _messages = rows.cast<Map<String, dynamic>>();
+          _messages = _mergeMessages(
+            rows.cast<Map<String, dynamic>>(),
+            _messages,
+          );
           _loading = false;
         });
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -82,6 +321,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
         });
       }
     } catch (_) {
+      if (!_isSameSignedInUser(currentUser.id)) return;
       if (mounted) setState(() {
         _loading = false;
         _error = _fr ? 'Conversation unavailable. Refresh and try again.' : 'المحادثة غير متاحة. حدّث الصفحة وحاول مجدداً.';
@@ -199,37 +439,38 @@ class _ConversationScreenState extends State<ConversationScreen> {
                               },
                             ),
             ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _message,
-                        minLines: 1,
-                        maxLines: 4,
-                        maxLength: 2000,
-                        textInputAction: TextInputAction.newline,
-                        decoration: InputDecoration(
-                          hintText: fr ? 'Write a message...' : 'اكتب رسالة...',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+            if (userId != null)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _message,
+                          minLines: 1,
+                          maxLines: 4,
+                          maxLength: 2000,
+                          textInputAction: TextInputAction.newline,
+                          decoration: InputDecoration(
+                            hintText: fr ? 'Write a message...' : 'اكتب رسالة...',
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.filled(
-                      onPressed: _sending || _conversationId == null ? null : _send,
-                      style: IconButton.styleFrom(backgroundColor: const Color(0xFF193A63), foregroundColor: Colors.white),
-                      icon: _sending
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : const Icon(Icons.send_rounded),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      IconButton.filled(
+                        onPressed: _sending || _conversationId == null ? null : _send,
+                        style: IconButton.styleFrom(backgroundColor: const Color(0xFF193A63), foregroundColor: Colors.white),
+                        icon: _sending
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : const Icon(Icons.send_rounded),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
