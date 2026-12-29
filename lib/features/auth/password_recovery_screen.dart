@@ -64,10 +64,10 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
   Widget build(BuildContext context) {
     final fr = AppText.isFrench(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F6F0),
+      backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(
         title: Text(fr ? 'Nouveau mot de passe' : 'كلمة مرور جديدة'),
-        backgroundColor: const Color(0xFF0E5A41),
+        backgroundColor: const Color(0xFF193A63),
         foregroundColor: Colors.white,
       ),
       body: Center(
@@ -78,7 +78,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.lock_reset_rounded, size: 64, color: Color(0xFF0E5A41)),
+                const Icon(Icons.lock_reset_rounded, size: 64, color: Color(0xFF193A63)),
                 const SizedBox(height: 18),
                 Text(
                   fr ? 'Choisissez un nouveau mot de passe' : 'اختر كلمة مرور جديدة',
@@ -117,7 +117,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                 FilledButton(
                   onPressed: _busy ? null : _save,
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0E5A41),
+                    backgroundColor: const Color(0xFF193A63),
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
                   child: _busy
