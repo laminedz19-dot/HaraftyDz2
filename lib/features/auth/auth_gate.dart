@@ -141,7 +141,7 @@ class _RoleLoadingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFFF8F6F0),
+        backgroundColor: const Color(0xFFF4F6FA),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(28),
@@ -152,7 +152,7 @@ class _RoleLoadingScreen extends StatelessWidget {
                   const CircularProgressIndicator()
                 else
                   const Icon(Icons.cloud_off_outlined,
-                      size: 48, color: Color(0xFF0E5A41)),
+                      size: 48, color: Color(0xFF193A63)),
                 const SizedBox(height: 18),
                 Text(
                   message ?? 'جارٍ تحميل فضائك...',
