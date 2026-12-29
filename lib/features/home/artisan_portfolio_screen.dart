@@ -200,7 +200,7 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
                         ),
                         Positioned(
                           top: 5,
-                          end: 5,
+                          right: 5,
                           child: IconButton.filledTonal(
                             tooltip: fr ? 'Remove photo' : 'حذف الصورة',
                             onPressed: () => _delete(item),
