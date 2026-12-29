@@ -52,13 +52,16 @@ class _ConversationScreenState extends State<ConversationScreen> {
   Future<void> _subscribeToMessages(String conversationId) async {
     if (_subscribedConversationId == conversationId) return;
 
+    if (!mounted || _client.auth.currentUser == null) return;
+
     final previous = _messageChannel;
     _messageChannel = null;
-    _subscribedConversationId = conversationId;
+    _subscribedConversationId = null;
     if (previous != null) {
       await _client.removeChannel(previous);
     }
     if (!mounted || _client.auth.currentUser == null) return;
+    _subscribedConversationId = conversationId;
 
     _messageChannel = _client
         .channel('conversation-$conversationId')
@@ -105,19 +108,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final userId = _client.auth.currentUser?.id;
       if (senderId != null && senderId != userId && row['read_at'] == null) {
         final readAt = DateTime.now().toUtc().toIso8601String();
-        _client
-            .from('messages')
-            .update({'read_at': readAt})
-            .eq('id', messageId)
-            .then((_) {
-              if (!mounted) return;
-              final currentIndex = _messages.indexWhere(
-                (message) => message['id'].toString() == messageId,
-              );
-              if (currentIndex != -1) {
-                setState(() => _messages[currentIndex]['read_at'] = readAt);
-              }
-            });
+        _markMessageRead(messageId, readAt);
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scrollController.hasClients) {
@@ -133,9 +124,33 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
   }
 
+  Future<void> _markMessageRead(String messageId, String readAt) async {
+    try {
+      await _client
+          .from('messages')
+          .update({'read_at': readAt})
+          .eq('id', messageId);
+      if (!mounted) return;
+      final currentIndex = _messages.indexWhere(
+        (message) => message['id'].toString() == messageId,
+      );
+      if (currentIndex != -1 && _messages[currentIndex]['read_at'] == null) {
+        setState(() => _messages[currentIndex]['read_at'] = readAt);
+      }
+    } catch (_) {
+      // Keep the message unread locally if the server did not confirm the update.
+    }
+  }
+
   Future<void> _load() async {
     final currentUser = _client.auth.currentUser;
     if (currentUser == null) {
+      final channel = _messageChannel;
+      _messageChannel = null;
+      _subscribedConversationId = null;
+      if (channel != null) {
+        await _client.removeChannel(channel);
+      }
       if (mounted) {
         setState(() {
           _conversationId = null;
@@ -165,9 +180,22 @@ class _ConversationScreenState extends State<ConversationScreen> {
           .eq('conversation_id', id)
           .order('created_at');
       final userId = currentUser.id;
-      final unread = rows.where((row) => row['sender_id'] != userId && row['read_at'] == null).map((row) => row['id']).toList();
+      final unread = rows
+          .where((row) => row['sender_id'] != userId && row['read_at'] == null)
+          .map((row) => row['id'])
+          .toList();
       if (unread.isNotEmpty) {
-        await _client.from('messages').update({'read_at': DateTime.now().toUtc().toIso8601String()}).inFilter('id', unread);
+        final readAt = DateTime.now().toUtc().toIso8601String();
+        await _client
+            .from('messages')
+            .update({'read_at': readAt})
+            .inFilter('id', unread);
+        final unreadIds = unread.map((id) => id.toString()).toSet();
+        for (final row in rows) {
+          if (unreadIds.contains(row['id'].toString())) {
+            row['read_at'] = readAt;
+          }
+        }
       }
       if (mounted) {
         setState(() {
