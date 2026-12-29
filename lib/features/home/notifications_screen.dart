@@ -276,7 +276,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .eq('id', conversationId)
           .maybeSingle();
       final requestId = conversation?['request_id']?.toString();
-      if (!mounted) return;
+      if (!mounted || _client.auth.currentUser?.id != userId) return;
       if (requestId == null || requestId.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr
@@ -362,6 +362,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ],
         ),
         body: FutureBuilder<List<dynamic>>(
+          key: ValueKey(_sessionUserId),
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
