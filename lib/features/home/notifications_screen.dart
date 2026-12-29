@@ -1,0 +1,165 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/app_text.dart';
+
+class NotificationsScreen extends StatefulWidget {
+  const NotificationsScreen({super.key, required this.onLocaleChanged});
+
+  final ValueChanged<Locale> onLocaleChanged;
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  final _client = Supabase.instance.client;
+  late Future<List<dynamic>> _future;
+  bool get _fr => AppText.isFrench(context);
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<List<dynamic>> _load() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return [];
+    return await _client
+        .from('notifications')
+        .select('id,title,body,kind,data,read_at,created_at')
+        .eq('user_id', user.id)
+        .order('created_at', ascending: false)
+        .limit(100);
+  }
+
+  Future<void> _markRead(Map<String, dynamic> row) async {
+    if (row['read_at'] != null) return;
+    try {
+      await _client.from('notifications').update({
+        'read_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', row['id']);
+      if (mounted) setState(() => _future = _load());
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr ? 'Could not update notification.' : 'تعذّر تحديث الإشعار.'),
+        ));
+      }
+    }
+  }
+
+  Future<void> _markAllRead() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    try {
+      await _client
+          .from('notifications')
+          .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+          .eq('user_id', user.id)
+          .isFilter('read_at', null);
+      if (mounted) setState(() => _future = _load());
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr ? 'Could not mark notifications as read.' : 'تعذّر تحديد الإشعارات كمقروءة.'),
+        ));
+      }
+    }
+  }
+
+  String _date(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (date == null) return '';
+    return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year} · ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fr = _fr;
+    return Directionality(
+      textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF4F6FA),
+        appBar: AppBar(
+          title: Text(fr ? 'Notifications' : 'الإشعارات'),
+          backgroundColor: const Color(0xFF193A63),
+          foregroundColor: Colors.white,
+          actions: [
+            IconButton(
+              tooltip: fr ? 'Mark all as read' : 'تحديد الكل كمقروء',
+              onPressed: _markAllRead,
+              icon: const Icon(Icons.done_all_rounded),
+            ),
+            IconButton(
+              tooltip: fr ? 'Refresh' : 'تحديث',
+              onPressed: () => setState(() => _future = _load()),
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+            TextButton(
+              onPressed: () => widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr')),
+              child: Text(fr ? 'العربية' : 'Français', style: const TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+        body: FutureBuilder<List<dynamic>>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(fr ? 'Unable to load notifications.' : 'تعذّر تحميل الإشعارات.'),
+                const SizedBox(height: 10),
+                OutlinedButton(onPressed: () => setState(() => _future = _load()), child: Text(fr ? 'Retry' : 'إعادة المحاولة')),
+              ]));
+            }
+            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+            final rows = snapshot.data!;
+            if (rows.isEmpty) {
+              return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.notifications_none_rounded, size: 60, color: Color(0xFF193A63)),
+                const SizedBox(height: 12),
+                Text(fr ? 'You have no notifications yet.' : 'لا توجد إشعارات حالياً.'),
+              ]));
+            }
+            return RefreshIndicator(
+              onRefresh: () async => setState(() => _future = _load()),
+              child: ListView.separated(
+                padding: const EdgeInsets.all(14),
+                itemCount: rows.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final row = rows[index] as Map<String, dynamic>;
+                  final unread = row['read_at'] == null;
+                  return Card(
+                    color: unread ? const Color(0xFFF0F4F9) : Colors.white,
+                    child: ListTile(
+                      onTap: () => _markRead(row),
+                      leading: CircleAvatar(
+                        backgroundColor: const Color(0xFFEAF1F8),
+                        child: Icon(
+                          row['kind'] == 'message' ? Icons.chat_bubble_outline_rounded : Icons.notifications_outlined,
+                          color: const Color(0xFF193A63),
+                        ),
+                      ),
+                      title: Text(row['title']?.toString() ?? '', style: TextStyle(fontWeight: unread ? FontWeight.bold : FontWeight.w500)),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 5),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(row['body']?.toString() ?? '', style: const TextStyle(height: 1.4)),
+                          const SizedBox(height: 5),
+                          Text(_date(row['created_at']), style: const TextStyle(fontSize: 11, color: Colors.black45)),
+                        ]),
+                      ),
+                      trailing: unread ? const Icon(Icons.circle, size: 9, color: Color(0xFF245B91)) : const Icon(Icons.done_all_rounded, size: 18, color: Colors.black38),
+                    ),
+                  );
+                },
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
