@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
 import 'conversation_screen.dart';
+import 'service_quotes_panel.dart';
 
 class ArtisanRequestsScreen extends StatefulWidget {
   const ArtisanRequestsScreen({super.key, required this.onLocaleChanged});
@@ -211,6 +212,11 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
                                     if (dateText.isNotEmpty) Text(dateText, style: const TextStyle(color: Colors.black54, fontSize: 12)),
                                     const SizedBox(height: 10),
                                     Text(request['description'].toString(), style: const TextStyle(height: 1.5)),
+                                    ServiceQuotesPanel(
+                                      requestId: request['id'].toString(),
+                                      isArtisan: true,
+                                      requestPending: status == 'pending',
+                                    ),
                                     const SizedBox(height: 10),
                                     Align(
                                       alignment: AlignmentDirectional.centerStart,
