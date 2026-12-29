@@ -86,7 +86,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
       final userId = _client.auth.currentUser!.id;
       final results = await Future.wait([
         _client.from('categories').select('id,name_ar,name_fr').eq('is_active', true).order('name_ar'),
-        _client.from('wilayas').select('id,code,name_ar,name_fr').eq('is_active', true).order('code'),
+        _client.from('wilayas').select('id,code,name_ar,name_fr').eq('is_active', true).order('code', ascending: false),
         _client.from('artisan_profiles').select('category_id,bio,experience_years,wilaya_id,commune_id,is_available,trial_started_at,trial_ends_at').eq('user_id', userId).maybeSingle(),
         _client.from('artisan_subscriptions')
             .select('ends_at')
@@ -112,7 +112,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
       List<Map<String, dynamic>> communes = [];
       final wilayaId = profile?['wilaya_id']?.toString();
       if (wilayaId != null) {
-        final rows = await _client.from('communes').select('id,name_ar,name_fr').eq('wilaya_id', wilayaId).eq('is_active', true).order('name_ar');
+        final rows = await _client.from('communes').select('id,name_ar,name_fr').eq('wilaya_id', wilayaId).eq('is_active', true).order('name_ar', ascending: false);
         communes = rows.cast<Map<String, dynamic>>();
       }
       if (!mounted) return;
@@ -154,7 +154,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
     });
     if (value == null) return;
     try {
-      final rows = await _client.from('communes').select('id,name_ar,name_fr').eq('wilaya_id', value).eq('is_active', true).order('name_ar');
+      final rows = await _client.from('communes').select('id,name_ar,name_fr').eq('wilaya_id', value).eq('is_active', true).order('name_ar', ascending: false);
       if (mounted && _wilayaId == value) setState(() => _communes = rows.cast<Map<String, dynamic>>());
     } catch (_) {
       if (mounted) setState(() => _error = _fr ? 'Impossible de charger les communes.' : 'تعذّر تحميل البلديات.');
