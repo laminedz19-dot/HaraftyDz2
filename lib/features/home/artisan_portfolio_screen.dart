@@ -136,10 +136,10 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
     return Directionality(
       textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F6F0),
+        backgroundColor: const Color(0xFFF4F6FA),
         appBar: AppBar(
           title: Text(fr ? 'My portfolio' : 'معرض أعمالي'),
-          backgroundColor: const Color(0xFF0E5A41),
+          backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
           actions: [
             TextButton(
@@ -150,7 +150,7 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
         ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: _uploading ? null : _addImage,
-          backgroundColor: const Color(0xFF0E5A41),
+          backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
           icon: _uploading
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
@@ -170,7 +170,7 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(28),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.photo_library_outlined, size: 62, color: Color(0xFF0E5A41)),
+                    const Icon(Icons.photo_library_outlined, size: 62, color: Color(0xFF193A63)),
                     const SizedBox(height: 14),
                     Text(fr ? 'Your portfolio is empty' : 'معرض أعمالك فارغ'),
                     const SizedBox(height: 7),
@@ -229,8 +229,8 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
                             url,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => const ColoredBox(
-                              color: Color(0xFFE5F1EA),
-                              child: Icon(Icons.broken_image_outlined, color: Color(0xFF0E5A41), size: 38),
+                              color: Color(0xFFEAF1F8),
+                              child: Icon(Icons.broken_image_outlined, color: Color(0xFF193A63), size: 38),
                             ),
                           ),
                         ),
