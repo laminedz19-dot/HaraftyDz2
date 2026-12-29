@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
 import 'conversation_screen.dart';
+import 'service_quotes_panel.dart';
 
 class CustomerRequestsScreen extends StatefulWidget {
   const CustomerRequestsScreen({super.key, required this.onLocaleChanged});
@@ -93,6 +94,16 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
       default:
         return Colors.orange.shade800;
     }
+  }
+
+  String _dateTime(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (date == null) return '';
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    return '$day/$month/${date.year} · $hour:$minute';
   }
 
   String _date(dynamic value) {
@@ -308,8 +319,13 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
                         Text(row['description']?.toString() ?? '', style: const TextStyle(height: 1.5)),
                         if (row['proposed_at'] != null) ...[
                           const SizedBox(height: 8),
-                          Text(fr ? 'Suggested date: ${_date(row['proposed_at'])}' : 'التاريخ المقترح: ${_date(row['proposed_at'])}', style: const TextStyle(color: Colors.black54)),
+                          Text(fr ? 'Suggested appointment: ${_dateTime(row['proposed_at'])}' : 'الموعد المقترح: ${_dateTime(row['proposed_at'])}', style: const TextStyle(color: Colors.black54)),
                         ],
+                        ServiceQuotesPanel(
+                          requestId: row['id'].toString(),
+                          isArtisan: false,
+                          requestPending: status == 'pending',
+                        ),
                         const SizedBox(height: 10),
                         Wrap(
                           spacing: 8,
