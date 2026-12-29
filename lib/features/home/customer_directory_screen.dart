@@ -454,7 +454,11 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                                           ],
                                         ),
                                       ),
-                                      if (row['verified_at'] != null) const Icon(Icons.verified_rounded, color: Color(0xFF0E5A41)),
+                                      if (row['verified_at'] != null)
+                                        Tooltip(
+                                          message: fr ? 'Verified artisan' : 'حرفي موثّق',
+                                          child: const Icon(Icons.verified_rounded, color: Color(0xFF0E5A41)),
+                                        ),
                                     ],
                                   ),
                                   if (location.isNotEmpty) ...[
