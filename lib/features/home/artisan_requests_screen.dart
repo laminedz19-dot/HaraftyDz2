@@ -21,6 +21,11 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
   String _filter = 'all';
   bool get _fr => AppText.isFrench(context);
 
+  String _shortId(dynamic value) {
+    final id = value?.toString() ?? '';
+    return id.length <= 8 ? id : id.substring(0, 8);
+  }
+
   @override
   void initState() { super.initState(); _load(); }
 
@@ -150,7 +155,7 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
                                   padding: const EdgeInsets.all(14),
                                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                     Row(children: [
-                                      Expanded(child: Text(fr ? 'Demande #${request['id'].toString().substring(0, 8)}' : 'طلب رقم ${request['id'].toString().substring(0, 8)}', style: const TextStyle(fontWeight: FontWeight.bold))),
+                                      Expanded(child: Text(fr ? 'Demande #${_shortId(request['id'])}' : 'طلب رقم ${_shortId(request['id'])}', style: const TextStyle(fontWeight: FontWeight.bold))),
                                       Chip(label: Text(_statusLabel(status))),
                                     ]),
                                     if (dateText.isNotEmpty) Text(dateText, style: const TextStyle(color: Colors.black54, fontSize: 12)),
