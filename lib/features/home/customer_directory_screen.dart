@@ -191,10 +191,10 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
     return Directionality(
       textDirection: direction,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F6F0),
+        backgroundColor: const Color(0xFFF4F6FA),
         appBar: AppBar(
           title: const Text('حرفتي DZ'),
-          backgroundColor: const Color(0xFF0E5A41),
+          backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
           actions: [
             if (!widget.isGuest)
@@ -280,7 +280,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF06291D), Color(0xFF0E5A41)],
+                        colors: [Color(0xFF102744), Color(0xFF245B91)],
                         begin: Alignment.topRight,
                         end: Alignment.bottomLeft,
                       ),
@@ -475,8 +475,8 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                                   Row(
                                     children: [
                                       const CircleAvatar(
-                                        backgroundColor: Color(0xFFE5F1EA),
-                                        child: Icon(Icons.handyman_outlined, color: Color(0xFF0E5A41)),
+                                        backgroundColor: Color(0xFFEAF1F8),
+                                        child: Icon(Icons.handyman_outlined, color: Color(0xFF193A63)),
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(
@@ -485,7 +485,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                                           children: [
                                             Text(profile['display_name']?.toString() ?? (fr ? 'Artisan' : 'حرفي'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                                             const SizedBox(height: 3),
-                                            Text(_name(category, fr), style: const TextStyle(color: Color(0xFF0E5A41), fontWeight: FontWeight.w600)),
+                                            Text(_name(category, fr), style: const TextStyle(color: Color(0xFF193A63), fontWeight: FontWeight.w600)),
                                             if (averageRating != null) ...[
                                               const SizedBox(height: 4),
                                               Row(children: [
@@ -503,7 +503,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                                       if (row['verified_at'] != null)
                                         Tooltip(
                                           message: fr ? 'Verified artisan' : 'حرفي موثّق',
-                                          child: const Icon(Icons.verified_rounded, color: Color(0xFF0E5A41)),
+                                          child: const Icon(Icons.verified_rounded, color: Color(0xFF193A63)),
                                         ),
                                     ],
                                   ),
@@ -535,15 +535,15 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                                       margin: const EdgeInsets.only(top: 9),
                                       padding: const EdgeInsets.all(11),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFF0F6F2),
+                                        color: const Color(0xFFF0F4F9),
                                         borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(color: const Color(0xFFDCEBE1)),
+                                        border: Border.all(color: const Color(0xFFDCE6F1)),
                                       ),
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                           Row(children: [
-                                            const Icon(Icons.campaign_outlined, color: Color(0xFF0E5A41), size: 18),
+                                            const Icon(Icons.campaign_outlined, color: Color(0xFF193A63), size: 18),
                                             const SizedBox(width: 7),
                                             Expanded(child: Text(service['title']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold))),
                                           ]),
@@ -552,7 +552,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                                             Text(service['description'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.4)),
                                           ],
                                           const SizedBox(height: 5),
-                                          Text(priceLabel, style: const TextStyle(color: Color(0xFF0E5A41), fontWeight: FontWeight.w700, fontSize: 12)),
+                                          Text(priceLabel, style: const TextStyle(color: Color(0xFF193A63), fontWeight: FontWeight.w700, fontSize: 12)),
                                         ],
                                       ),
                                     );
@@ -578,7 +578,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                                             onPressed: () => _contactArtisan(profile['phone']?.toString(), whatsapp: true),
                                             icon: const Icon(Icons.chat_outlined),
                                             label: const Text('WhatsApp'),
-                                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF168653)),
+                                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2D6EAA)),
                                           ),
                                         ),
                                       ],
@@ -604,7 +604,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                                       ),
                                       icon: const Icon(Icons.storefront_outlined),
                                       label: Text(fr ? 'View services and request' : 'عرض الخدمات وطلب خدمة'),
-                                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF193A63)),
                                     ),
                                   ),
                                 ],
@@ -644,7 +644,7 @@ class _MessageState extends StatelessWidget {
         ),
         child: Column(
           children: [
-            const Icon(Icons.search_off_rounded, color: Color(0xFF0E5A41), size: 34),
+            const Icon(Icons.search_off_rounded, color: Color(0xFF193A63), size: 34),
             const SizedBox(height: 10),
             Text(message, textAlign: TextAlign.center, style: const TextStyle(height: 1.5)),
             if (onAction != null) ...[
