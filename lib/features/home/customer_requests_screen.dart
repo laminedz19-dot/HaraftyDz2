@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
+import 'conversation_screen.dart';
 
 class CustomerRequestsScreen extends StatefulWidget {
   const CustomerRequestsScreen({super.key, required this.onLocaleChanged});
@@ -223,6 +224,21 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
                           const SizedBox(height: 8),
                           Text(fr ? 'Suggested date: ${_date(row['proposed_at'])}' : 'التاريخ المقترح: ${_date(row['proposed_at'])}', style: const TextStyle(color: Colors.black54)),
                         ],
+                        const SizedBox(height: 10),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: OutlinedButton.icon(
+                            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => ConversationScreen(
+                                requestId: row['id'].toString(),
+                                title: fr ? 'Chat with artisan' : 'محادثة مع الحرفي',
+                                onLocaleChanged: widget.onLocaleChanged,
+                              ),
+                            )),
+                            icon: const Icon(Icons.chat_bubble_outline_rounded),
+                            label: Text(fr ? 'Open conversation' : 'فتح المحادثة'),
+                          ),
+                        ),
                         if (status == 'completed') ...[
                           const SizedBox(height: 12),
                           Builder(builder: (context) {
