@@ -259,10 +259,10 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
     return Directionality(
       textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F6F0),
+        backgroundColor: const Color(0xFFF4F6FA),
         appBar: AppBar(
           title: Text(fr ? 'Subscription and activation' : 'الاشتراك والتفعيل'),
-          backgroundColor: const Color(0xFF0E5A41),
+          backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
         ),
         body: _loading
@@ -304,8 +304,8 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
                             borderRadius: BorderRadius.circular(14),
                             side: BorderSide(
                               color: selected
-                                  ? const Color(0xFF0E5A41)
-                                  : const Color(0xFFE8E3D8),
+                                  ? const Color(0xFF193A63)
+                                  : const Color(0xFFDCE3ED),
                               width: selected ? 1.6 : 1,
                             ),
                           ),
@@ -315,7 +315,7 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
                             onChanged: _hasPending
                                 ? null
                                 : (value) => setState(() => _selectedPlanId = value),
-                            activeColor: const Color(0xFF0E5A41),
+                            activeColor: const Color(0xFF193A63),
                             title: Text(name.toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
                             subtitle: Text(fr
                                 ? '${plan['duration_months']} month(s) · ${plan['price_dzd']} DZD'
@@ -355,7 +355,7 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(13),
-                            border: Border.all(color: const Color(0xFFE8E3D8)),
+                            border: Border.all(color: const Color(0xFFDCE3ED)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -366,7 +366,7 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
                               Text(fr ? 'Account holder: ${payment['account_holder']}' : 'صاحب الحساب: ${payment['account_holder']}'),
                               SelectableText(
                                 payment['account_identifier']?.toString() ?? '',
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0E5A41)),
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF193A63)),
                               ),
                               const SizedBox(height: 8),
                               Text(
@@ -403,7 +403,7 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
                             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                             : const Icon(Icons.lock_open_rounded),
                         label: Text(fr ? 'Submit activation request' : 'إرسال طلب التفعيل'),
-                        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF193A63)),
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -423,7 +423,7 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
                             if ((row['rejection_reason'] ?? '').toString().trim().isNotEmpty)
                               row['rejection_reason'].toString(),
                           ].join(' · ')),
-                          leading: const Icon(Icons.receipt_long_outlined, color: Color(0xFF0E5A41)),
+                          leading: const Icon(Icons.receipt_long_outlined, color: Color(0xFF193A63)),
                         ),
                       )),
                   ],
@@ -445,13 +445,13 @@ class _SubscriptionMessage extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
-          color: error ? const Color(0xFFFFE8E5) : const Color(0xFFE5F1EA),
+          color: error ? const Color(0xFFFFE8E5) : const Color(0xFFEAF1F8),
           borderRadius: BorderRadius.circular(13),
         ),
         child: Text(
           message,
           style: TextStyle(
-            color: error ? const Color(0xFF9D2820) : const Color(0xFF0E5A41),
+            color: error ? const Color(0xFF9D2820) : const Color(0xFF193A63),
             height: 1.5,
           ),
         ),
