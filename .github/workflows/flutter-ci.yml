@@ -3,9 +3,11 @@ name: Flutter CI
 on:
   push:
     branches:
+      - main
       - rebuild-from-scratch
   pull_request:
     branches:
+      - main
       - rebuild-from-scratch
   workflow_dispatch:
 
