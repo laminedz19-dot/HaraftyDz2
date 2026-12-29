@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_text.dart';
 
@@ -10,6 +11,7 @@ class ArtisanDetailsScreen extends StatefulWidget {
     required this.artisanName,
     required this.categoryName,
     required this.location,
+    this.artisanPhone,
     required this.onLocaleChanged,
     this.isGuest = false,
     this.onRequireSignIn,
@@ -19,6 +21,7 @@ class ArtisanDetailsScreen extends StatefulWidget {
   final String artisanName;
   final String categoryName;
   final String location;
+  final String? artisanPhone;
   final ValueChanged<Locale> onLocaleChanged;
   final bool isGuest;
   final VoidCallback? onRequireSignIn;
@@ -52,6 +55,43 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
     if (low == null && high == null) return _fr ? 'Sur devis' : 'السعر حسب الاتفاق';
     if (low != null && high != null) return '$low - $high دج';
     return '${low ?? high} دج';
+  }
+
+  String? get _normalizedPhone {
+    final raw = widget.artisanPhone?.trim() ?? '';
+    if (raw.isEmpty) return null;
+    var digits = raw.replaceAll(RegExp(r'[^0-9+]'), '');
+    digits = digits.replaceAll('+', '');
+    if (digits.startsWith('00')) digits = digits.substring(2);
+    if (digits.startsWith('0')) digits = '213${digits.substring(1)}';
+    return digits.isEmpty ? null : digits;
+  }
+
+  Future<void> _contactArtisan({required bool whatsapp}) async {
+    final phone = _normalizedPhone;
+    if (phone == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_fr ? 'No public phone number is available.' : 'رقم الهاتف غير متوفر حالياً.'),
+      ));
+      return;
+    }
+    final uri = whatsapp
+        ? Uri.parse('https://wa.me/$phone')
+        : Uri(scheme: 'tel', path: phone);
+    try {
+      final launched = await launchUrl(uri, mode: whatsapp ? LaunchMode.externalApplication : LaunchMode.platformDefault);
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr ? 'Unable to open the contact app.' : 'تعذّر فتح تطبيق الاتصال.'),
+        ));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr ? 'Unable to open the contact app.' : 'تعذّر فتح تطبيق الاتصال.'),
+        ));
+      }
+    }
   }
 
   Future<void> _requestService(Map<String, dynamic> service) async {
@@ -173,6 +213,29 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                   if (widget.location.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Text(widget.location, style: const TextStyle(color: Colors.black54)),
+                  ],
+                  if (_normalizedPhone != null) ...[
+                    const SizedBox(height: 16),
+                    Text(_fr ? 'Contact the artisan directly' : 'تواصل مباشرة مع الحرفي', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 9),
+                    Row(children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _contactArtisan(whatsapp: false),
+                          icon: const Icon(Icons.call_outlined),
+                          label: Text(_fr ? 'Call' : 'اتصال هاتفي'),
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () => _contactArtisan(whatsapp: true),
+                          icon: const Icon(Icons.chat_outlined),
+                          label: const Text('WhatsApp'),
+                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF168653)),
+                        ),
+                      ),
+                    ]),
                   ],
                 ]),
               ),
