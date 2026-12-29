@@ -27,7 +27,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
   bool _loading = true;
   bool _sending = false;
   String? _error;
-  RealtimeChannel? _messageChannel;
   bool get _fr => AppText.isFrench(context);
 
   @override
@@ -39,8 +38,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   void dispose() {
     _message.dispose();
-    final channel = _messageChannel;
-    if (channel != null) _client.removeChannel(channel);
     super.dispose();
   }
 
@@ -56,26 +53,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
         throw StateError('Conversation not available for this request.');
       }
       final id = conversation['id'].toString();
-      if (_messageChannel == null || _conversationId != id) {
-        final oldChannel = _messageChannel;
-        if (oldChannel != null) await _client.removeChannel(oldChannel);
-        _messageChannel = _client
-            .channel('conversation-$id')
-            .onPostgresChanges(
-              event: PostgresChangeEvent.insert,
-              schema: 'public',
-              table: 'messages',
-              filter: PostgresChangeFilter(
-                type: PostgresChangeFilterType.eq,
-                column: 'conversation_id',
-                value: id,
-              ),
-              callback: (payload) {
-                if (mounted && !_loading) _refreshMessages();
-              },
-            )
-            .subscribe();
-      }
       final rows = await _client
           .from('messages')
           .select('id,sender_id,body,created_at,read_at')
@@ -98,33 +75,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
         _loading = false;
         _error = _fr ? 'Conversation unavailable. Refresh and try again.' : 'المحادثة غير متاحة. حدّث الصفحة وحاول مجدداً.';
       });
-    }
-  }
-
-  Future<void> _refreshMessages() async {
-    final id = _conversationId;
-    if (id == null || _loading) return;
-    try {
-      final rows = await _client
-          .from('messages')
-          .select('id,sender_id,body,created_at,read_at')
-          .eq('conversation_id', id)
-          .order('created_at');
-      final userId = _client.auth.currentUser?.id;
-      final unread = rows
-          .where((row) => row['sender_id'] != userId && row['read_at'] == null)
-          .map((row) => row['id'])
-          .toList();
-      if (unread.isNotEmpty) {
-        await _client
-            .from('messages')
-            .update({'read_at': DateTime.now().toUtc().toIso8601String()})
-            .inFilter('id', unread);
-      }
-      if (!mounted) return;
-      setState(() => _messages = rows.cast<Map<String, dynamic>>());
-    } catch (_) {
-      // Keep the last successfully loaded messages visible during a transient network error.
     }
   }
 
