@@ -64,18 +64,36 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
     bool metadataSaved = false;
     try {
       final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty) {
+        throw StateError('empty_image');
+      }
       if (bytes.length > 15 * 1024 * 1024) {
         throw StateError('image_too_large');
       }
-      final extension = picked.name.split('.').last.toLowerCase();
-      final safeExtension = ['jpg', 'jpeg', 'png', 'webp'].contains(extension)
-          ? extension
-          : 'jpg';
-      final mime = safeExtension == 'png'
-          ? 'image/png'
-          : safeExtension == 'webp'
-              ? 'image/webp'
-              : 'image/jpeg';
+
+      // Keep the stored file extension and Content-Type aligned with the
+      // actual image format. Never label an unsupported image as JPEG.
+      final reportedMime = picked.mimeType?.split(';').first.trim().toLowerCase();
+      final extension = picked.name.contains('.')
+          ? picked.name.split('.').last.toLowerCase()
+          : '';
+      final format = switch (reportedMime) {
+        'image/jpeg' => ('jpg', 'image/jpeg'),
+        'image/png' => ('png', 'image/png'),
+        'image/webp' => ('webp', 'image/webp'),
+        null || '' => switch (extension) {
+            'jpg' || 'jpeg' => ('jpg', 'image/jpeg'),
+            'png' => ('png', 'image/png'),
+            'webp' => ('webp', 'image/webp'),
+            _ => null,
+          },
+        _ => null,
+      };
+      if (format == null) {
+        throw StateError('unsupported_image_type');
+      }
+      final safeExtension = format.$1;
+      final mime = format.$2;
       final path = '${user.id}/portfolio_${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
       uploadedPath = path;
       await _client.storage.from('artisan-portfolio').uploadBinary(
@@ -105,11 +123,16 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
         }
       }
       if (mounted) {
-        final message = error.toString().contains('image_too_large')
+        final errorText = error.toString();
+        final message = errorText.contains('image_too_large')
             ? (_fr ? 'Choose an image smaller than 15 MB.' : 'اختر صورة حجمها أقل من 15 ميغابايت.')
-            : (_fr
-                ? 'Upload failed. Check your connection and permissions. Details: $error'
-                : 'فشل رفع الصورة. تحقق من الاتصال والصلاحيات. تفاصيل الخطأ: $error');
+            : errorText.contains('empty_image')
+                ? (_fr ? 'The selected image is empty. Choose another photo.' : 'الصورة المختارة فارغة. اختر صورة أخرى.')
+                : errorText.contains('unsupported_image_type')
+                    ? (_fr ? 'Use a JPG, PNG, or WebP image.' : 'استعمل صورة بصيغة JPG أو PNG أو WebP.')
+                    : (_fr
+                        ? 'Upload failed. Check your connection and permissions. Details: $error'
+                        : 'فشل رفع الصورة. تحقق من الاتصال والصلاحيات. تفاصيل الخطأ: $error');
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(message, maxLines: 4, overflow: TextOverflow.ellipsis),
           duration: const Duration(seconds: 8),
