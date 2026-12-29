@@ -42,6 +42,20 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('clamps leap day when adding twelve months to a non-leap year', () {
+      expect(
+        addMonthsClamped(DateTime.utc(2028, 2, 29, 18, 5), 12),
+        DateTime.utc(2029, 2, 28, 18, 5),
+      );
+    });
+
+    test('handles adding more than one year across a leap boundary', () {
+      expect(
+        addMonthsClamped(DateTime.utc(2027, 1, 31), 25),
+        DateTime.utc(2029, 2, 28),
+      );
+    });
   });
   group('subscriptionStartAfterCurrent', () {
     test('starts now when there is no existing subscription', () {
