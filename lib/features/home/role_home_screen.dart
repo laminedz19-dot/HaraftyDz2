@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_text.dart';
 import 'admin_reports_screen.dart';
 import 'admin_operations_screen.dart';
+import 'notifications_screen.dart';
 
 class RoleHomeScreen extends StatefulWidget {
   const RoleHomeScreen({
@@ -76,6 +77,13 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
           backgroundColor: const Color(0xFF0E5A41),
           foregroundColor: Colors.white,
           actions: [
+            IconButton(
+              tooltip: fr ? 'Notifications' : 'الإشعارات',
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => NotificationsScreen(onLocaleChanged: widget.onLocaleChanged),
+              )),
+              icon: const Icon(Icons.notifications_outlined),
+            ),
             TextButton(
               onPressed: () => widget.onLocaleChanged(
                 fr ? const Locale('ar') : const Locale('fr'),
