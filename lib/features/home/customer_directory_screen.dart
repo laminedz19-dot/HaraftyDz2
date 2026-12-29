@@ -360,7 +360,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                         final services = (row['artisan_services'] as List<dynamic>? ?? [])
                             .whereType<Map<String, dynamic>>()
                             .where((service) => service['is_active'] == true)
-                            .map((service) => service['title']?.toString().toLowerCase() ?? '')
+                            .map((service) => '${service['title'] ?? ''} ${service['description'] ?? ''}'.toLowerCase())
                             .join(' ');
                         return term.isEmpty || name.contains(term) || bio.contains(term) || profession.contains(term) || services.contains(term);
                       }).toList();
