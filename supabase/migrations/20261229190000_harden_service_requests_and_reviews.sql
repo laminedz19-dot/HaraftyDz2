@@ -158,6 +158,9 @@ with check (
   or artisan_id = (select auth.uid())
 );
 
+-- proposed_at is immutable after request creation; keep only status updates granted.
+revoke update (proposed_at) on table public.service_requests from authenticated;
+
 -- Public reviews intentionally expose ratings and comments, not customer identifiers.
 -- The app's relationship queries need request_id and artisan_id for embedding.
 revoke all privileges on table public.reviews from anon, authenticated;
