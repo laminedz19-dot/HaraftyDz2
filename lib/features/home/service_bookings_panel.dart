@@ -134,7 +134,9 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
     final suggestedEnd = DateTime(date.year, date.month, date.day, start.hour + 1, start.minute);
     final end = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay(hour: suggestedEnd.hour % 24, minute: suggestedEnd.minute),
+      initialTime: suggestedEnd.day != date.day
+          ? const TimeOfDay(hour: 23, minute: 59)
+          : TimeOfDay(hour: suggestedEnd.hour, minute: suggestedEnd.minute),
       helpText: _fr ? 'Appointment end' : 'وقت نهاية الموعد',
     );
     if (end == null || !mounted || _client.auth.currentUser?.id != user.id) return;
