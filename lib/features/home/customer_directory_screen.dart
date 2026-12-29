@@ -77,7 +77,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
   Future<List<dynamic>> _loadArtisans() async {
     var query = _client
         .from('artisan_profiles')
-        .select('user_id,bio,experience_years,is_available,verified_at,profiles!inner(display_name),categories(name_ar,name_fr),wilayas(name_ar,name_fr),communes(name_ar,name_fr),artisan_services(title,is_active)')
+        .select('user_id,bio,experience_years,is_available,verified_at,profiles!inner(display_name),categories(name_ar,name_fr),wilayas(name_ar,name_fr),communes(name_ar,name_fr),artisan_services(title,description,price_min,price_max,is_active)')
         .eq('is_available', true);
     if (_wilayaId != null) query = query.eq('wilaya_id', _wilayaId!);
     if (_communeId != null) query = query.eq('commune_id', _communeId!);
@@ -280,7 +280,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                   const SizedBox(height: 20),
                   Row(
                     children: [
-                      Expanded(child: Text(fr ? 'Artisans disponibles' : 'الحرفيون المتاحون', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+                      Expanded(child: Text(fr ? 'Annonces de services' : 'إعلانات الخدمات', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
                       IconButton(
                         tooltip: fr ? 'Actualiser' : 'تحديث',
                         onPressed: () => setState(() => _artisansFuture = _loadArtisans()),
@@ -321,8 +321,8 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                       if (artisans.isEmpty) {
                         return _MessageState(
                           message: fr
-                              ? 'Aucun artisan disponible pour ces critères. Essayez une autre wilaya ou un autre métier.'
-                              : 'ما لقيناش حرفيين متاحين بهذه المعايير. جرّب ولاية أو تخصصاً آخر.',
+                              ? 'Aucune annonce pour ces critères. Essayez une autre wilaya ou un autre métier.'
+                              : 'ما لقيناش إعلانات بهذه المعايير. جرّب ولاية أو تخصصاً آخر.',
                         );
                       }
                       return Column(
@@ -375,6 +375,44 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                                     const SizedBox(height: 10),
                                     Text(row['bio'].toString(), maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.45)),
                                   ],
+                                  ...((row['artisan_services'] as List<dynamic>? ?? [])
+                                      .whereType<Map<String, dynamic>>()
+                                      .where((service) => service['is_active'] == true)
+                                      .map((service) {
+                                    final minimum = service['price_min'];
+                                    final maximum = service['price_max'];
+                                    final priceLabel = minimum == null && maximum == null
+                                        ? (fr ? 'Prix à convenir' : 'السعر حسب الاتفاق')
+                                        : minimum != null && maximum != null
+                                            ? '${minimum.toString()} - ${maximum.toString()} ${fr ? 'DA' : 'دج'}'
+                                            : '${(minimum ?? maximum).toString()} ${fr ? 'DA' : 'دج'}';
+                                    return Container(
+                                      width: double.infinity,
+                                      margin: const EdgeInsets.only(top: 9),
+                                      padding: const EdgeInsets.all(11),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF0F6F2),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: const Color(0xFFDCEBE1)),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Row(children: [
+                                            const Icon(Icons.campaign_outlined, color: Color(0xFF0E5A41), size: 18),
+                                            const SizedBox(width: 7),
+                                            Expanded(child: Text(service['title']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold))),
+                                          ]),
+                                          if ((service['description']?.toString() ?? '').trim().isNotEmpty) ...[
+                                            const SizedBox(height: 5),
+                                            Text(service['description'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.4)),
+                                          ],
+                                          const SizedBox(height: 5),
+                                          Text(priceLabel, style: const TextStyle(color: Color(0xFF0E5A41), fontWeight: FontWeight.w700, fontSize: 12)),
+                                        ],
+                                      ),
+                                    );
+                                  })),
                                   if (experience != null) ...[
                                     const SizedBox(height: 10),
                                     Text(fr ? '$experience ans d’expérience' : 'خبرة $experience سنوات', style: const TextStyle(color: Colors.black54, fontSize: 12)),
