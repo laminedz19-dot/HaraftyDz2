@@ -263,7 +263,20 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
             FutureBuilder<List<dynamic>>(
               future: _portfolioFuture,
               builder: (context, snapshot) {
-                if (!snapshot.hasData || snapshot.data!.isEmpty) return const SizedBox.shrink();
+                if (snapshot.hasError) {
+                  return _ServiceMessage(
+                    text: fr ? 'Completed work could not be loaded.' : 'تعذّر تحميل صور الأعمال المنجزة.',
+                    action: fr ? 'Retry' : 'إعادة المحاولة',
+                    onPressed: () => setState(() => _portfolioFuture = _loadPortfolio()),
+                  );
+                }
+                if (!snapshot.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 18),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (snapshot.data!.isEmpty) return const SizedBox.shrink();
                 final photos = snapshot.data!;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
