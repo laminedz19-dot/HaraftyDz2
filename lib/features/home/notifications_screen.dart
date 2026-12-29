@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
+import 'conversation_screen.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key, required this.onLocaleChanged});
@@ -88,6 +89,56 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           content: Text(_fr ? 'Could not update notification.' : 'تعذّر تحديث الإشعار.'),
         ));
       }
+    }
+  }
+
+  Future<void> _openNotification(Map<String, dynamic> row) async {
+    await _markRead(row);
+    if (row['kind'] != 'new_message' || !mounted) return;
+
+    final data = row['data'];
+    final conversationId = data is Map
+        ? data['conversation_id']?.toString()
+        : null;
+    if (conversationId == null || conversationId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_fr
+            ? 'This conversation link is no longer available.'
+            : 'رابط المحادثة غير متوفر حالياً.'),
+      ));
+      return;
+    }
+
+    try {
+      final conversation = await _client
+          .from('conversations')
+          .select('request_id')
+          .eq('id', conversationId)
+          .maybeSingle();
+      final requestId = conversation?['request_id']?.toString();
+      if (!mounted) return;
+      if (requestId == null || requestId.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr
+              ? 'You do not have access to this conversation.'
+              : 'لا تملك صلاحية الوصول إلى هذه المحادثة.'),
+        ));
+        return;
+      }
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ConversationScreen(
+          requestId: requestId,
+          title: _fr ? 'Conversation' : 'المحادثة',
+          onLocaleChanged: widget.onLocaleChanged,
+        ),
+      ));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_fr
+            ? 'Unable to open this conversation.'
+            : 'تعذّر فتح المحادثة.'),
+      ));
     }
   }
 
@@ -189,11 +240,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   return Card(
                     color: unread ? const Color(0xFFF0F4F9) : Colors.white,
                     child: ListTile(
-                      onTap: () => _markRead(row),
+                      onTap: () => _openNotification(row),
                       leading: CircleAvatar(
                         backgroundColor: const Color(0xFFEAF1F8),
                         child: Icon(
-                          row['kind'] == 'message' ? Icons.chat_bubble_outline_rounded : Icons.notifications_outlined,
+                          row['kind'] == 'new_message' ? Icons.chat_bubble_outline_rounded : Icons.notifications_outlined,
                           color: const Color(0xFF193A63),
                         ),
                       ),
