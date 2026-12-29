@@ -8,6 +8,7 @@ import 'artisan_requests_screen.dart';
 import 'artisan_subscription_screen.dart';
 import 'notifications_screen.dart';
 import 'artisan_portfolio_screen.dart';
+import 'artisan_availability_screen.dart';
 
 class ArtisanProfileScreen extends StatefulWidget {
   const ArtisanProfileScreen({
@@ -357,6 +358,14 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                     onChanged: (value) => setState(() => _available = value),
                   ),
                   const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const ArtisanAvailabilityScreen(),
+                    )),
+                    icon: const Icon(Icons.calendar_month_outlined),
+                    label: Text(fr ? 'Manage weekly availability' : 'إدارة أوقات العمل والمواعيد'),
+                  ),
+                  const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => ArtisanServicesScreen(onLocaleChanged: widget.onLocaleChanged),
