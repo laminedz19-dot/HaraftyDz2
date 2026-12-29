@@ -208,7 +208,7 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
         'artisan_id': widget.artisanId,
         'description': 'الخدمة: ${service['title']}\n${description.text.trim()}',
         if (proposedAt != null && proposedTime != null)
-          'proposed_at': DateTime(proposedAt!.year, proposedAt!.month, proposedAt!.day, proposedTime!.hour, proposedTime!.minute).toIso8601String(),
+          'proposed_at': DateTime(proposedAt!.year, proposedAt!.month, proposedAt!.day, proposedTime!.hour, proposedTime!.minute).toUtc().toIso8601String(),
       };
       await _client.from('service_requests').insert(payload);
       if (mounted) {
