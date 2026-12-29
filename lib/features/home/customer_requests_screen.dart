@@ -18,6 +18,11 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
   late Future<List<dynamic>> _requestsFuture;
   bool get _fr => AppText.isFrench(context);
 
+  String _shortId(dynamic value) {
+    final id = value?.toString() ?? '';
+    return id.length <= 8 ? id : id.substring(0, 8);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -264,7 +269,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
                       padding: const EdgeInsets.all(16),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Row(children: [
-                          Expanded(child: Text(fr ? 'Request #${row['id'].toString().substring(0, 8)}' : 'طلب رقم ${row['id'].toString().substring(0, 8)}', style: const TextStyle(fontWeight: FontWeight.bold))),
+                          Expanded(child: Text(fr ? 'Request #${_shortId(row['id'])}' : 'طلب رقم ${_shortId(row['id'])}', style: const TextStyle(fontWeight: FontWeight.bold))),
                           Chip(
                             label: Text(_status(status), style: TextStyle(color: _statusColor(status), fontWeight: FontWeight.w600)),
                             backgroundColor: _statusColor(status).withValues(alpha: 0.10),
