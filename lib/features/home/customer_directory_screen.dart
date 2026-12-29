@@ -77,7 +77,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
   Future<List<dynamic>> _loadArtisans() async {
     var query = _client
         .from('artisan_profiles')
-        .select('user_id,bio,experience_years,is_available,verified_at,profiles!inner(display_name),categories(name_ar,name_fr),wilayas(name_ar,name_fr),communes(name_ar,name_fr),artisan_services(title,description,price_min,price_max,is_active)')
+        .select('user_id,bio,experience_years,is_available,verified_at,profiles!inner(display_name,phone),categories(name_ar,name_fr),wilayas(name_ar,name_fr),communes(name_ar,name_fr),artisan_services(title,description,price_min,price_max,is_active)')
         .eq('is_available', true);
     if (_wilayaId != null) query = query.eq('wilaya_id', _wilayaId!);
     if (_communeId != null) query = query.eq('commune_id', _communeId!);
@@ -428,6 +428,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                                             artisanName: profile['display_name']?.toString() ?? (fr ? 'Artisan' : 'حرفي'),
                                             categoryName: _name(category, fr),
                                             location: location,
+                                            artisanPhone: profile['phone']?.toString(),
                                             onLocaleChanged: widget.onLocaleChanged,
                                             isGuest: widget.isGuest,
                                             onRequireSignIn: widget.onRequireSignIn,
