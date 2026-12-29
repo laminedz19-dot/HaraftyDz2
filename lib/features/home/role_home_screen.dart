@@ -32,8 +32,13 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
   Future<int> _loadUnreadCount() async {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return 0;
-    final rows = await Supabase.instance.client.from('notifications').select('id').eq('user_id', user.id).isFilter('read_at', null).limit(100);
-    return rows.length;
+    final response = await Supabase.instance.client
+        .from('notifications')
+        .select('id')
+        .eq('user_id', user.id)
+        .isFilter('read_at', null)
+        .count(CountOption.exact);
+    return response.count ?? 0;
   }
 
   @override
