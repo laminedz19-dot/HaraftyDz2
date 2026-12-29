@@ -470,12 +470,23 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                         final name = normalizeSearchText(profile?['display_name']?.toString() ?? '');
                         final bio = normalizeSearchText(row['bio']?.toString() ?? '');
                         final profession = normalizeSearchText('${category?['name_ar'] ?? ''} ${category?['name_fr'] ?? ''}');
+                        final wilaya = row['wilayas'] as Map<String, dynamic>?;
+                        final commune = row['communes'] as Map<String, dynamic>?;
+                        final location = normalizeSearchText(
+                          '${wilaya?['name_ar'] ?? ''} ${wilaya?['name_fr'] ?? ''} '
+                          '${commune?['name_ar'] ?? ''} ${commune?['name_fr'] ?? ''}',
+                        );
                         final services = (row['artisan_services'] as List<dynamic>? ?? [])
                             .whereType<Map<String, dynamic>>()
                             .where((service) => service['is_active'] == true)
                             .map((service) => normalizeSearchText('${service['title'] ?? ''} ${service['description'] ?? ''}'))
                             .join(' ');
-                        return term.isEmpty || name.contains(term) || bio.contains(term) || profession.contains(term) || services.contains(term);
+                        return term.isEmpty ||
+                            name.contains(term) ||
+                            bio.contains(term) ||
+                            profession.contains(term) ||
+                            location.contains(term) ||
+                            services.contains(term);
                       }).toList();
                       if (artisans.isEmpty) {
                         return _MessageState(
