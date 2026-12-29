@@ -169,8 +169,22 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
                   children: [
-                    if (_error != null) Padding(padding: const EdgeInsets.all(12), child: Text(_error!, style: const TextStyle(color: Colors.red))),
-                    if (_services.isEmpty) Padding(
+                    if (_error != null) Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(_error!, style: const TextStyle(color: Colors.red)),
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: _load,
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: Text(fr ? 'Réessayer' : 'إعادة المحاولة'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_error == null && _services.isEmpty) Padding(
                       padding: const EdgeInsets.only(top: 80),
                       child: Column(children: [
                         const Icon(Icons.home_repair_service_outlined, size: 58, color: Color(0xFF0E5A41)),
