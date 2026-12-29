@@ -158,6 +158,21 @@ with check (
   or artisan_id = (select auth.uid())
 );
 
+-- Public reviews intentionally expose ratings and comments, not customer identifiers.
+-- The app's relationship queries need request_id and artisan_id for embedding.
+revoke all privileges on table public.reviews from anon, authenticated;
+revoke
+  select (id, request_id, customer_id, artisan_id, rating, body, created_at),
+  insert (id, request_id, customer_id, artisan_id, rating, body, created_at),
+  update (id, request_id, customer_id, artisan_id, rating, body, created_at),
+  references (id, request_id, customer_id, artisan_id, rating, body, created_at)
+on table public.reviews from anon, authenticated;
+
+grant select (id, request_id, artisan_id, rating, body, created_at)
+on table public.reviews to anon, authenticated;
+grant insert (request_id, customer_id, artisan_id, rating, body)
+on table public.reviews to authenticated;
+
 -- Keep the database status vocabulary aligned with the app and notification code.
 do $$
 begin
