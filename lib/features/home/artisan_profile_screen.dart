@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
+import '../../core/subscription_dates.dart';
 import 'artisan_services_screen.dart';
 import 'artisan_requests_screen.dart';
 import 'artisan_subscription_screen.dart';
@@ -335,9 +336,7 @@ class _TrialStatusCard extends StatelessWidget {
     final paidActive = paidEndsAt != null && paidEndsAt!.isAfter(now);
     final active = endsAt != null && endsAt!.isAfter(now);
     final started = startedAt != null;
-    final remainingDays = active
-        ? (endsAt!.difference(now).inHours + 23) ~/ 24
-        : 0;
+    final remainingDays = trialRemainingDays(endsAt, now);
     final title = paidActive
         ? (french ? 'Abonnement actif' : 'اشتراك مدفوع نشط')
         : !started
