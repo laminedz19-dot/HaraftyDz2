@@ -85,4 +85,42 @@ void main() {
     });
   });
 
+  group('trialRemainingDays', () {
+    final now = DateTime.utc(2027, 7, 1, 12);
+
+    test('returns zero when no trial end exists', () {
+      expect(trialRemainingDays(null, now), 0);
+    });
+
+    test('rounds any positive remainder up to one day', () {
+      expect(
+        trialRemainingDays(now.add(const Duration(minutes: 1)), now),
+        1,
+      );
+    });
+
+    test('rounds one day and one minute up to two days', () {
+      expect(
+        trialRemainingDays(now.add(const Duration(days: 1, minutes: 1)), now),
+        2,
+      );
+    });
+
+    test('returns zero at the exact expiry instant', () {
+      expect(trialRemainingDays(now, now), 0);
+    });
+
+    test('returns zero after expiry', () {
+      expect(
+        trialRemainingDays(now.subtract(const Duration(seconds: 1)), now),
+        0,
+      );
+    });
+
+    test('compares timestamps consistently across time zones', () {
+      final localEnd = now.add(const Duration(hours: 1)).toLocal();
+      expect(trialRemainingDays(localEnd, now), 1);
+    });
+  });
+
 }
