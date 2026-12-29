@@ -202,12 +202,36 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.network(
-                          url,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const ColoredBox(
-                            color: Color(0xFFE5F1EA),
-                            child: Icon(Icons.broken_image_outlined, color: Color(0xFF0E5A41), size: 38),
+                        GestureDetector(
+                          onTap: () => showDialog<void>(
+                            context: context,
+                            builder: (dialogContext) => Dialog(
+                              backgroundColor: Colors.black,
+                              insetPadding: const EdgeInsets.all(12),
+                              child: Stack(
+                                children: [
+                                  InteractiveViewer(
+                                    child: Image.network(url, fit: BoxFit.contain),
+                                  ),
+                                  Positioned(
+                                    top: 4,
+                                    right: 4,
+                                    child: IconButton.filledTonal(
+                                      onPressed: () => Navigator.pop(dialogContext),
+                                      icon: const Icon(Icons.close_rounded),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          child: Image.network(
+                            url,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const ColoredBox(
+                              color: Color(0xFFE5F1EA),
+                              child: Icon(Icons.broken_image_outlined, color: Color(0xFF0E5A41), size: 38),
+                            ),
                           ),
                         ),
                         Positioned(
