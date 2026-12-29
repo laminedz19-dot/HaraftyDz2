@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_text.dart';
+import '../../core/search_text.dart';
 import 'artisan_details_screen.dart';
 import 'artisan_profile_screen.dart';
 import 'customer_requests_screen.dart';
@@ -29,6 +32,10 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
   List<Map<String, dynamic>> _communes = [];
   String? _categoryId;
   int _revision = 0;
+  String _searchTerm = '';
+  Timer? _searchDebounce;
+  static const int _pageSize = 10;
+  int _visibleCount = _pageSize;
   late Future<int> _unreadCountFuture;
 
   SupabaseClient get _client => Supabase.instance.client;
@@ -36,8 +43,13 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
   Future<int> _loadUnreadCount() async {
     final user = _client.auth.currentUser;
     if (user == null) return 0;
-    final rows = await _client.from('notifications').select('id').eq('user_id', user.id).isFilter('read_at', null).limit(100);
-    return rows.length;
+    final response = await _client
+        .from('notifications')
+        .select('id')
+        .eq('user_id', user.id)
+        .isFilter('read_at', null)
+        .count(CountOption.exact);
+    return response.count;
   }
 
   @override
@@ -46,11 +58,23 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
     _unreadCountFuture = _loadUnreadCount();
     _referencesFuture = _loadReferences();
     _artisansFuture = _loadArtisans();
-    _search.addListener(() => setState(() {}));
+    _search.addListener(_onSearchChanged);
+  }
+
+  void _onSearchChanged() {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
+      setState(() {
+        _searchTerm = normalizeSearchText(_search.text);
+        _visibleCount = _pageSize;
+      });
+    });
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -129,6 +153,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
       else if (categoryId != null) _categoryId = categoryId;
       if (clearWilaya) _communes = [];
       _artisansFuture = _loadArtisans();
+      _visibleCount = _pageSize;
       _revision++;
     });
     if (nextWilaya != null && (clearWilaya == false) && (wilayaId != null)) {
@@ -308,6 +333,13 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                             filled: true,
                             fillColor: Colors.white,
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                            suffixIcon: _search.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: fr ? 'Effacer la recherche' : 'مسح البحث',
+                                    onPressed: _search.clear,
+                                    icon: const Icon(Icons.close_rounded),
+                                  ),
                           ),
                         ),
                       ],
@@ -331,6 +363,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                               _categoryId = null;
                               _communes = [];
                               _artisansFuture = _loadArtisans();
+                              _visibleCount = _pageSize;
                               _revision++;
                             });
                           },
@@ -406,7 +439,10 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                       Expanded(child: Text(fr ? 'Annonces de services' : 'إعلانات الخدمات', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
                       IconButton(
                         tooltip: fr ? 'Actualiser' : 'تحديث',
-                        onPressed: () => setState(() => _artisansFuture = _loadArtisans()),
+                        onPressed: () => setState(() {
+                          _visibleCount = _pageSize;
+                          _artisansFuture = _loadArtisans();
+                        }),
                         icon: const Icon(Icons.refresh_rounded),
                       ),
                     ],
@@ -426,18 +462,18 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                         padding: EdgeInsets.all(28),
                         child: Center(child: CircularProgressIndicator()),
                       );
-                      final term = _search.text.trim().toLowerCase();
+                      final term = _searchTerm;
                       final artisans = snapshot.data!.where((item) {
                         final row = item as Map<String, dynamic>;
                         final profile = row['profiles'] as Map<String, dynamic>?;
                         final category = row['categories'] as Map<String, dynamic>?;
-                        final name = profile?['display_name']?.toString().toLowerCase() ?? '';
-                        final bio = row['bio']?.toString().toLowerCase() ?? '';
-                        final profession = _name(category, fr).toLowerCase();
+                        final name = normalizeSearchText(profile?['display_name']?.toString() ?? '');
+                        final bio = normalizeSearchText(row['bio']?.toString() ?? '');
+                        final profession = normalizeSearchText('${category?['name_ar'] ?? ''} ${category?['name_fr'] ?? ''}');
                         final services = (row['artisan_services'] as List<dynamic>? ?? [])
                             .whereType<Map<String, dynamic>>()
                             .where((service) => service['is_active'] == true)
-                            .map((service) => '${service['title'] ?? ''} ${service['description'] ?? ''}'.toLowerCase())
+                            .map((service) => normalizeSearchText('${service['title'] ?? ''} ${service['description'] ?? ''}'))
                             .join(' ');
                         return term.isEmpty || name.contains(term) || bio.contains(term) || profession.contains(term) || services.contains(term);
                       }).toList();
@@ -448,8 +484,20 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                               : 'ما لقيناش إعلانات بهذه المعايير. جرّب ولاية أو تخصصاً آخر.',
                         );
                       }
+                      final visibleArtisans = artisans.take(_visibleCount).toList();
                       return Column(
-                        children: artisans.map((item) {
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Text(
+                              fr
+                                  ? 'Showing ${visibleArtisans.length} of ${artisans.length} listings'
+                                  : 'عرض ${visibleArtisans.length} من أصل ${artisans.length} إعلان',
+                              style: const TextStyle(color: Colors.black54, fontSize: 12),
+                            ),
+                          ),
+                          ...visibleArtisans.map((item) {
                           final row = item as Map<String, dynamic>;
                           final profile = row['profiles'] as Map<String, dynamic>? ?? {};
                           final category = row['categories'] as Map<String, dynamic>?;
@@ -611,7 +659,20 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                               ),
                             ),
                           );
-                        }).toList(),
+                        }),
+                          if (visibleArtisans.length < artisans.length) ...[
+                            const SizedBox(height: 4),
+                            OutlinedButton.icon(
+                              onPressed: () => setState(() {
+                                _visibleCount = (_visibleCount + _pageSize).clamp(0, artisans.length).toInt();
+                              }),
+                              icon: const Icon(Icons.expand_more_rounded),
+                              label: Text(
+                                fr ? 'Show more listings' : 'عرض المزيد من الإعلانات',
+                              ),
+                            ),
+                          ],
+                        ],
                       );
                     },
                   ),

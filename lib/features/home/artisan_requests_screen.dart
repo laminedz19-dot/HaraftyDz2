@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -19,6 +21,8 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
   bool _updating = false;
   String? _error;
   String _filter = 'all';
+  StreamSubscription<AuthState>? _authSubscription;
+  String? _sessionUserId;
   bool get _fr => AppText.isFrench(context);
 
   String _shortId(dynamic value) {
@@ -27,18 +31,61 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
   }
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _sessionUserId = _client.auth.currentUser?.id;
+    _load();
+    _authSubscription = _client.auth.onAuthStateChange.listen((state) {
+      final nextUserId = state.session?.user.id;
+      if (nextUserId == _sessionUserId) return;
+      _sessionUserId = nextUserId;
+      _handleSessionChanged(nextUserId);
+    });
+  }
 
-  Future<void> _load() async {
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _handleSessionChanged(String? userId) async {
+    if (!mounted) return;
+    setState(() {
+      _requests = [];
+      _loading = true;
+      _updating = false;
+      _error = null;
+    });
+    await _loadForUser(userId);
+  }
+
+  Future<void> _load() => _loadForUser(_client.auth.currentUser?.id);
+
+  Future<void> _loadForUser(String? userId) async {
+    if (!mounted) return;
+    if (userId == null) {
+      setState(() {
+        _requests = [];
+        _loading = false;
+        _error = null;
+      });
+      return;
+    }
     setState(() { _loading = true; _error = null; });
     try {
       final rows = await _client.from('service_requests')
           .select('id,customer_id,description,status,proposed_at,created_at,commune_id')
-          .eq('artisan_id', _client.auth.currentUser!.id)
+          .eq('artisan_id', userId)
           .order('created_at', ascending: false);
-      if (mounted) setState(() { _requests = rows.cast<Map<String, dynamic>>(); _loading = false; });
+      if (!mounted || _client.auth.currentUser?.id != userId) return;
+      setState(() {
+        _requests = rows.cast<Map<String, dynamic>>();
+        _loading = false;
+      });
     } catch (_) {
-      if (mounted) setState(() {
+      if (!mounted || _client.auth.currentUser?.id != userId) return;
+      setState(() {
         _loading = false;
         _error = _fr ? 'Impossible de charger les demandes.' : 'تعذّر تحميل الطلبات. حاول مجدداً.';
       });
@@ -51,6 +98,8 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
         (current == 'accepted' && status == 'completed');
     if (!allowed) return;
 
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null || userId != _sessionUserId) return;
     setState(() => _updating = true);
     try {
       final updated = await _client
@@ -62,15 +111,16 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
       if (updated.isEmpty) {
         throw StateError('Request status changed before this update.');
       }
-      await _load();
+      if (!mounted || _client.auth.currentUser?.id != userId) return;
+      await _loadForUser(userId);
     } catch (_) {
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == userId) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr
               ? 'Mise à jour impossible. Actualisez la liste et réessayez.'
               : 'تعذّر تحديث الطلب؛ حدّث القائمة وحاول مجدداً.'),
         ));
-        await _load();
+        await _loadForUser(userId);
       }
     } finally {
       if (mounted) setState(() => _updating = false);
