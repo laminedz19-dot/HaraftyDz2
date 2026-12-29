@@ -117,6 +117,7 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
   Future<void> _requestService(Map<String, dynamic> service) async {
     final description = TextEditingController();
     DateTime? proposedAt;
+    TimeOfDay? proposedTime;
     final formKey = GlobalKey<FormState>();
     final confirmed = await showDialog<bool>(
       context: context,
@@ -140,19 +141,45 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: () async {
+                    final now = DateTime.now();
                     final picked = await showDatePicker(
                       context: context,
-                      initialDate: DateTime.now().add(const Duration(days: 1)),
-                      firstDate: DateTime.now(),
-                      lastDate: DateTime.now().add(const Duration(days: 365)),
+                      initialDate: now.add(const Duration(days: 1)),
+                      firstDate: DateTime(now.year, now.month, now.day),
+                      lastDate: now.add(const Duration(days: 365)),
                     );
-                    if (picked != null) refreshDialog(() => proposedAt = picked);
+                    if (picked != null) refreshDialog(() {
+                      proposedAt = picked;
+                      proposedTime ??= const TimeOfDay(hour: 9, minute: 0);
+                    });
                   },
                   icon: const Icon(Icons.calendar_today_outlined),
                   label: Text(proposedAt == null
                       ? (_fr ? 'Suggest a date (optional)' : 'اقترح تاريخاً (اختياري)')
                       : '${proposedAt!.day.toString().padLeft(2, '0')}/${proposedAt!.month.toString().padLeft(2, '0')}/${proposedAt!.year}'),
                 ),
+                if (proposedAt != null)
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await showTimePicker(
+                        context: context,
+                        initialTime: proposedTime ?? const TimeOfDay(hour: 9, minute: 0),
+                      );
+                      if (picked != null) refreshDialog(() => proposedTime = picked);
+                    },
+                    icon: const Icon(Icons.access_time_outlined),
+                    label: Text(proposedTime == null
+                        ? (_fr ? 'Choose a time' : 'اختر التوقيت')
+                        : '${proposedTime!.format(context)}'),
+                  ),
+                if (proposedAt != null)
+                  TextButton(
+                    onPressed: () => refreshDialog(() {
+                      proposedAt = null;
+                      proposedTime = null;
+                    }),
+                    child: Text(_fr ? 'Remove suggested date' : 'إزالة الموعد المقترح'),
+                  ),
               ]),
             ),
           ),
@@ -180,7 +207,8 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
         'customer_id': currentUser.id,
         'artisan_id': widget.artisanId,
         'description': 'الخدمة: ${service['title']}\n${description.text.trim()}',
-        if (proposedAt != null) 'proposed_at': proposedAt!.toIso8601String(),
+        if (proposedAt != null && proposedTime != null)
+          'proposed_at': DateTime(proposedAt!.year, proposedAt!.month, proposedAt!.day, proposedTime!.hour, proposedTime!.minute).toIso8601String(),
       };
       await _client.from('service_requests').insert(payload);
       if (mounted) {
