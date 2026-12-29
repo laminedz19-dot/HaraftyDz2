@@ -6,6 +6,7 @@ import '../../core/app_text.dart';
 import 'artisan_details_screen.dart';
 import 'artisan_profile_screen.dart';
 import 'customer_requests_screen.dart';
+import 'notifications_screen.dart';
 
 class CustomerDirectoryScreen extends StatefulWidget {
   const CustomerDirectoryScreen({super.key, required this.onLocaleChanged, this.isGuest = false, this.onRequireSignIn, this.onRoleChanged});
@@ -180,6 +181,13 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                 onPressed: _openArtisanRegistration,
                 icon: const Icon(Icons.handyman_outlined),
               ),
+            IconButton(
+              tooltip: fr ? 'Notifications' : 'الإشعارات',
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => NotificationsScreen(onLocaleChanged: widget.onLocaleChanged),
+              )),
+              icon: const Icon(Icons.notifications_outlined),
+            ),
             TextButton(
               onPressed: () => widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr')),
               child: Text(fr ? 'العربية' : 'Français', style: const TextStyle(color: Colors.white)),
