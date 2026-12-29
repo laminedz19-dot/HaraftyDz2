@@ -88,11 +88,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
       if (inserted) {
         if (index != -1) return;
-        final updatedRows = [row, ...currentRows];
-        if (updatedRows.length > _pageSize) {
-          updatedRows.removeLast();
-        }
-        setState(() => _future = Future.value(updatedRows));
+        // A new row at the top shifts offset-based pages. Refresh the loaded
+        // prefix so the next "load more" request cannot skip or duplicate rows.
+        final visibleCount =
+            currentRows.length < _pageSize ? _pageSize : currentRows.length;
+        final refreshedRows = await _client
+            .from('notifications')
+            .select('id,title,body,kind,data,read_at,created_at')
+            .eq('user_id', _client.auth.currentUser!.id)
+            .order('created_at', ascending: false)
+            .order('id', ascending: false)
+            .range(0, visibleCount - 1);
+        if (!mounted) return;
+        _hasMore = refreshedRows.length == visibleCount;
+        setState(() => _future = Future.value(refreshedRows));
       } else if (index != -1) {
         final updatedRows = [...currentRows];
         updatedRows[index] = row;
@@ -135,8 +144,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .order('id', ascending: false)
           .range(currentRows.length, currentRows.length + _pageSize - 1);
       if (!mounted) return;
+      final existingIds = currentRows.map((row) => row['id'].toString()).toSet();
+      final uniqueNextRows = nextRows
+          .where((row) => !existingIds.contains(row['id'].toString()))
+          .toList();
       _hasMore = nextRows.length == _pageSize;
-      setState(() => _future = Future.value([...currentRows, ...nextRows]));
+      setState(() => _future = Future.value([...currentRows, ...uniqueNextRows]));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -153,12 +166,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     try {
       final user = _client.auth.currentUser;
       if (user == null) return;
+      final readAt = DateTime.now().toUtc().toIso8601String();
       await _client
           .from('notifications')
-          .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+          .update({'read_at': readAt})
           .eq('id', row['id'])
           .eq('user_id', user.id);
-      if (mounted) setState(() => _future = _load());
+      if (!mounted) return;
+      final rows = await _future;
+      final index = rows.indexWhere(
+        (item) => item['id'].toString() == row['id'].toString(),
+      );
+      if (index != -1) {
+        final updatedRows = [...rows];
+        updatedRows[index] = {...updatedRows[index], 'read_at': readAt};
+        setState(() => _future = Future.value(updatedRows));
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -222,12 +245,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final user = _client.auth.currentUser;
     if (user == null) return;
     try {
+      final readAt = DateTime.now().toUtc().toIso8601String();
       await _client
           .from('notifications')
-          .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+          .update({'read_at': readAt})
           .eq('user_id', user.id)
           .isFilter('read_at', null);
-      if (mounted) setState(() => _future = _load());
+      if (!mounted) return;
+      final rows = await _future;
+      final updatedRows = rows
+          .map((row) => {...row, if (row['read_at'] == null) 'read_at': readAt})
+          .toList();
+      setState(() => _future = Future.value(updatedRows));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
