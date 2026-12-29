@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_text.dart';
+import '../../core/search_text.dart';
 import 'artisan_details_screen.dart';
 import 'artisan_profile_screen.dart';
 import 'customer_requests_screen.dart';
@@ -60,20 +61,10 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
     _searchDebounce = Timer(const Duration(milliseconds: 250), () {
       if (!mounted) return;
       setState(() {
-        _searchTerm = _normalizeSearchText(_search.text);
+        _searchTerm = normalizeSearchText(_search.text);
         _visibleCount = _pageSize;
       });
     });
-  }
-
-  String _normalizeSearchText(String value) {
-    return value
-        .toLowerCase()
-        .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u0640]'), '')
-        .replaceAll(RegExp(r'[أإآٱ]'), 'ا')
-        .replaceAll('ى', 'ي')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
   }
 
   @override
@@ -471,13 +462,13 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                         final row = item as Map<String, dynamic>;
                         final profile = row['profiles'] as Map<String, dynamic>?;
                         final category = row['categories'] as Map<String, dynamic>?;
-                        final name = _normalizeSearchText(profile?['display_name']?.toString() ?? '');
-                        final bio = _normalizeSearchText(row['bio']?.toString() ?? '');
-                        final profession = _normalizeSearchText('${category?['name_ar'] ?? ''} ${category?['name_fr'] ?? ''}');
+                        final name = normalizeSearchText(profile?['display_name']?.toString() ?? '');
+                        final bio = normalizeSearchText(row['bio']?.toString() ?? '');
+                        final profession = normalizeSearchText('${category?['name_ar'] ?? ''} ${category?['name_fr'] ?? ''}');
                         final services = (row['artisan_services'] as List<dynamic>? ?? [])
                             .whereType<Map<String, dynamic>>()
                             .where((service) => service['is_active'] == true)
-                            .map((service) => _normalizeSearchText('${service['title'] ?? ''} ${service['description'] ?? ''}'))
+                            .map((service) => normalizeSearchText('${service['title'] ?? ''} ${service['description'] ?? ''}'))
                             .join(' ');
                         return term.isEmpty || name.contains(term) || bio.contains(term) || profession.contains(term) || services.contains(term);
                       }).toList();
