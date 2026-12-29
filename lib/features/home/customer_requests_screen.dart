@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -16,6 +18,8 @@ class CustomerRequestsScreen extends StatefulWidget {
 class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
   final _client = Supabase.instance.client;
   late Future<List<dynamic>> _requestsFuture;
+  StreamSubscription<AuthState>? _authSubscription;
+  String? _sessionUserId;
   bool get _fr => AppText.isFrench(context);
 
   String _shortId(dynamic value) {
@@ -26,17 +30,35 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
   @override
   void initState() {
     super.initState();
+    _sessionUserId = _client.auth.currentUser?.id;
     _requestsFuture = _load();
+    _authSubscription = _client.auth.onAuthStateChange.listen((state) {
+      final nextUserId = state.session?.user.id;
+      if (nextUserId == _sessionUserId) return;
+      _sessionUserId = nextUserId;
+      if (!mounted) return;
+      setState(() => _requestsFuture = _loadForUser(nextUserId));
+    });
   }
 
-  Future<List<dynamic>> _load() async {
-    final user = _client.auth.currentUser;
-    if (user == null) return [];
-    return await _client
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<List<dynamic>> _load() =>
+      _loadForUser(_client.auth.currentUser?.id);
+
+  Future<List<dynamic>> _loadForUser(String? userId) async {
+    if (userId == null) return [];
+    final rows = await _client
         .from('service_requests')
         .select('id,artisan_id,description,status,proposed_at,created_at,reviews(id,rating,body)')
-        .eq('customer_id', user.id)
+        .eq('customer_id', userId)
         .order('created_at', ascending: false);
+    if (_client.auth.currentUser?.id != userId) return [];
+    return rows;
   }
 
   String _status(String value) {
@@ -110,7 +132,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
           .eq('customer_id', user.id)
           .eq('status', 'pending')
           .select('id');
-      if (!mounted) return;
+      if (!mounted || _client.auth.currentUser?.id != user.id) return;
       if (updated.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr
@@ -181,6 +203,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
     );
     if (submitted == true) {
       try {
+        if (!mounted || _client.auth.currentUser?.id != user.id) return;
         await _client.from('reviews').insert({
           'request_id': request['id'],
           'customer_id': user.id,
@@ -188,7 +211,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
           'rating': rating,
           'body': body.text.trim().isEmpty ? null : body.text.trim(),
         });
-        if (mounted) {
+        if (mounted && _client.auth.currentUser?.id == user.id) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(_fr ? 'Thank you for your review.' : 'شكراً لك، تم إرسال تقييمك.'),
           ));
@@ -224,6 +247,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
           ],
         ),
         body: FutureBuilder<List<dynamic>>(
+          key: ValueKey(_sessionUserId),
           future: _requestsFuture,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
