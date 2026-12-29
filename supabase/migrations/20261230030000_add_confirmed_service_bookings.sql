@@ -72,7 +72,7 @@ grant select, insert, update on public.service_bookings to authenticated;
 create or replace function public.enforce_service_booking_rules()
 returns trigger
 language plpgsql
-security invoker
+security definer
 set search_path = ''
 as $$
 declare
@@ -206,3 +206,7 @@ drop trigger if exists enforce_service_booking_rules on public.service_bookings;
 create trigger enforce_service_booking_rules
 before insert or update on public.service_bookings
 for each row execute function public.enforce_service_booking_rules();
+
+-- This trigger must inspect other customers' active bookings despite participant RLS.
+-- It is callable only as a table trigger, not as a client RPC.
+revoke all on function public.enforce_service_booking_rules() from public, anon, authenticated;
