@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_text.dart';
 import 'artisan_details_screen.dart';
@@ -114,6 +115,42 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
     return (fr ? data['name_fr'] : data['name_ar'])?.toString() ??
         data['name_ar']?.toString() ??
         '';
+  }
+
+  String? _phoneForContact(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    var digits = raw.replaceAll(RegExp(r'[^0-9+]'), '').replaceAll('+', '');
+    if (digits.startsWith('00')) digits = digits.substring(2);
+    if (digits.startsWith('0')) digits = '213${digits.substring(1)}';
+    if (digits.length < 8 || digits.length > 15) return null;
+    return digits;
+  }
+
+  Future<void> _contactArtisan(String? rawPhone, {required bool whatsapp}) async {
+    final phone = _phoneForContact(rawPhone);
+    if (phone == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(AppText.get(context, 'رقم الهاتف غير متوفر أو غير صحيح.', 'Numéro de téléphone indisponible ou invalide.')),
+      ));
+      return;
+    }
+    final uri = whatsapp
+        ? Uri.parse('https://wa.me/$phone')
+        : Uri(scheme: 'tel', path: phone);
+    try {
+      final opened = await launchUrl(uri, mode: whatsapp ? LaunchMode.externalApplication : LaunchMode.platformDefault);
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppText.get(context, 'تعذّر فتح تطبيق الاتصال.', 'Impossible d’ouvrir l’application de contact.')),
+        ));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppText.get(context, 'تعذّر فتح تطبيق الاتصال.', 'Impossible d’ouvrir l’application de contact.')),
+        ));
+      }
+    }
   }
 
   @override
@@ -417,7 +454,30 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                                     const SizedBox(height: 10),
                                     Text(fr ? '$experience ans d’expérience' : 'خبرة $experience سنوات', style: const TextStyle(color: Colors.black54, fontSize: 12)),
                                   ],
-                                  const SizedBox(height: 14),
+                                  if (_phoneForContact(profile['phone']?.toString()) != null) ...[
+                                    const SizedBox(height: 14),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: OutlinedButton.icon(
+                                            onPressed: () => _contactArtisan(profile['phone']?.toString(), whatsapp: false),
+                                            icon: const Icon(Icons.call_outlined),
+                                            label: Text(fr ? 'Call' : 'اتصال'),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: FilledButton.icon(
+                                            onPressed: () => _contactArtisan(profile['phone']?.toString(), whatsapp: true),
+                                            icon: const Icon(Icons.chat_outlined),
+                                            label: const Text('WhatsApp'),
+                                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF168653)),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                  const SizedBox(height: 10),
                                   SizedBox(
                                     width: double.infinity,
                                     child: FilledButton.icon(
