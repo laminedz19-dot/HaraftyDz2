@@ -109,10 +109,10 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
     return Directionality(
       textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F6F0),
+        backgroundColor: const Color(0xFFF4F6FA),
         appBar: AppBar(
           title: Text(fr ? 'Signalements' : 'إدارة البلاغات'),
-          backgroundColor: const Color(0xFF0E5A41),
+          backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
           actions: [
             IconButton(
@@ -148,7 +148,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
                       child: visible.isEmpty
                           ? ListView(children: [
                               const SizedBox(height: 100),
-                              const Icon(Icons.inbox_outlined, size: 56, color: Color(0xFF0E5A41)),
+                              const Icon(Icons.inbox_outlined, size: 56, color: Color(0xFF193A63)),
                               const SizedBox(height: 12),
                               Center(child: Text(fr ? 'Aucun signalement dans cette catégorie.' : 'لا توجد بلاغات في هذا التصنيف.')),
                             ])
@@ -200,7 +200,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
                                             ),
                                             FilledButton(
                                               onPressed: isUpdating ? null : () => _setStatus(report, 'resolved'),
-                                              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                                              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF193A63)),
                                               child: Text(fr ? 'Résoudre' : 'معالجة'),
                                             ),
                                             TextButton(
