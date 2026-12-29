@@ -81,10 +81,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return Directionality(
       textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F6F0),
+        backgroundColor: const Color(0xFFF4F6FA),
         appBar: AppBar(
           title: Text(fr ? 'Notifications' : 'الإشعارات'),
-          backgroundColor: const Color(0xFF0E5A41),
+          backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
           actions: [
             IconButton(
@@ -117,7 +117,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             final rows = snapshot.data!;
             if (rows.isEmpty) {
               return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.notifications_none_rounded, size: 60, color: Color(0xFF0E5A41)),
+                const Icon(Icons.notifications_none_rounded, size: 60, color: Color(0xFF193A63)),
                 const SizedBox(height: 12),
                 Text(fr ? 'You have no notifications yet.' : 'لا توجد إشعارات حالياً.'),
               ]));
@@ -132,14 +132,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   final row = rows[index] as Map<String, dynamic>;
                   final unread = row['read_at'] == null;
                   return Card(
-                    color: unread ? const Color(0xFFF0F7F2) : Colors.white,
+                    color: unread ? const Color(0xFFF0F4F9) : Colors.white,
                     child: ListTile(
                       onTap: () => _markRead(row),
                       leading: CircleAvatar(
-                        backgroundColor: const Color(0xFFE0EEE5),
+                        backgroundColor: const Color(0xFFEAF1F8),
                         child: Icon(
                           row['kind'] == 'message' ? Icons.chat_bubble_outline_rounded : Icons.notifications_outlined,
-                          color: const Color(0xFF0E5A41),
+                          color: const Color(0xFF193A63),
                         ),
                       ),
                       title: Text(row['title']?.toString() ?? '', style: TextStyle(fontWeight: unread ? FontWeight.bold : FontWeight.w500)),
@@ -151,7 +151,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           Text(_date(row['created_at']), style: const TextStyle(fontSize: 11, color: Colors.black45)),
                         ]),
                       ),
-                      trailing: unread ? const Icon(Icons.circle, size: 9, color: Color(0xFF168653)) : const Icon(Icons.done_all_rounded, size: 18, color: Colors.black38),
+                      trailing: unread ? const Icon(Icons.circle, size: 9, color: Color(0xFF245B91)) : const Icon(Icons.done_all_rounded, size: 18, color: Colors.black38),
                     ),
                   );
                 },
