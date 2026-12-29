@@ -123,7 +123,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || _client.auth.currentUser?.id != user.id) return;
     try {
       final updated = await _client
           .from('service_requests')
@@ -146,7 +146,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
       }
       setState(() => _requestsFuture = _load());
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || _client.auth.currentUser?.id != user.id) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(_fr
             ? 'Cancellation is not available for this request.'
@@ -203,7 +203,10 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
     );
     if (submitted == true) {
       try {
-        if (!mounted || _client.auth.currentUser?.id != user.id) return;
+        if (!mounted || _client.auth.currentUser?.id != user.id) {
+          body.dispose();
+          return;
+        }
         await _client.from('reviews').insert({
           'request_id': request['id'],
           'customer_id': user.id,
@@ -218,7 +221,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
           setState(() => _requestsFuture = _load());
         }
       } catch (_) {
-        if (mounted) {
+        if (mounted && _client.auth.currentUser?.id == user.id) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(_fr ? 'Could not submit the review. It may already exist.' : 'تعذّر إرسال التقييم، ربما سبق تقييم هذا الطلب.'),
           ));
