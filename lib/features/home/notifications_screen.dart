@@ -74,7 +74,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     PostgresChangePayload payload, {
     required bool inserted,
   }) async {
-    if (!mounted || _client.auth.currentUser == null) return;
+    final userId = _client.auth.currentUser?.id;
+    if (!mounted || userId == null) return;
     final row = Map<String, dynamic>.from(payload.newRecord);
     final notificationId = row['id']?.toString();
     if (notificationId == null || notificationId.isEmpty) return;
@@ -95,7 +96,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         final refreshedRows = await _client
             .from('notifications')
             .select('id,title,body,kind,data,read_at,created_at')
-            .eq('user_id', _client.auth.currentUser!.id)
+            .eq('user_id', userId)
             .order('created_at', ascending: false)
             .order('id', ascending: false)
             .range(0, visibleCount - 1);
