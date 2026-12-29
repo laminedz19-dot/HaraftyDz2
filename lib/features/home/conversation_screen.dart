@@ -28,6 +28,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
   bool _loading = true;
   bool _sending = false;
   String? _error;
+  RealtimeChannel? _messageChannel;
+  String? _subscribedConversationId;
   bool get _fr => AppText.isFrench(context);
 
   @override
@@ -38,9 +40,97 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   @override
   void dispose() {
+    final channel = _messageChannel;
+    if (channel != null) {
+      _client.removeChannel(channel);
+    }
     _message.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _subscribeToMessages(String conversationId) async {
+    if (_subscribedConversationId == conversationId) return;
+
+    final previous = _messageChannel;
+    _messageChannel = null;
+    _subscribedConversationId = conversationId;
+    if (previous != null) {
+      await _client.removeChannel(previous);
+    }
+    if (!mounted || _client.auth.currentUser == null) return;
+
+    _messageChannel = _client
+        .channel('conversation-$conversationId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'messages',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'conversation_id',
+            value: conversationId,
+          ),
+          callback: (payload) => _handleRealtimeMessage(payload, inserted: true),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'messages',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'conversation_id',
+            value: conversationId,
+          ),
+          callback: (payload) => _handleRealtimeMessage(payload, inserted: false),
+        )
+        .subscribe();
+  }
+
+  void _handleRealtimeMessage(
+    PostgresChangePayload payload, {
+    required bool inserted,
+  }) {
+    if (!mounted || _client.auth.currentUser == null) return;
+    final row = Map<String, dynamic>.from(payload.newRecord);
+    final messageId = row['id']?.toString();
+    if (messageId == null || messageId.isEmpty) return;
+
+    final index = _messages.indexWhere((message) => message['id'].toString() == messageId);
+    if (inserted) {
+      if (index == -1) {
+        setState(() => _messages.add(row));
+      }
+      final senderId = row['sender_id']?.toString();
+      final userId = _client.auth.currentUser?.id;
+      if (senderId != null && senderId != userId && row['read_at'] == null) {
+        final readAt = DateTime.now().toUtc().toIso8601String();
+        _client
+            .from('messages')
+            .update({'read_at': readAt})
+            .eq('id', messageId)
+            .then((_) {
+              if (!mounted) return;
+              final currentIndex = _messages.indexWhere(
+                (message) => message['id'].toString() == messageId,
+              );
+              if (currentIndex != -1) {
+                setState(() => _messages[currentIndex]['read_at'] = readAt);
+              }
+            });
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollController.hasClients) {
+          _scrollController.animateTo(
+            _scrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+    } else if (index != -1) {
+      setState(() => _messages[index]['read_at'] = row['read_at']);
+    }
   }
 
   Future<void> _load() async {
@@ -85,6 +175,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
           _messages = rows.cast<Map<String, dynamic>>();
           _loading = false;
         });
+        await _subscribeToMessages(id);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (_scrollController.hasClients) {
             _scrollController.animateTo(
