@@ -22,6 +22,7 @@ class ConversationScreen extends StatefulWidget {
 class _ConversationScreenState extends State<ConversationScreen> {
   final _client = Supabase.instance.client;
   final _message = TextEditingController();
+  final _scrollController = ScrollController();
   String? _conversationId;
   List<Map<String, dynamic>> _messages = [];
   bool _loading = true;
@@ -38,6 +39,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   void dispose() {
     _message.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -68,6 +70,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
           _conversationId = id;
           _messages = rows.cast<Map<String, dynamic>>();
           _loading = false;
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_scrollController.hasClients) {
+            _scrollController.animateTo(
+              _scrollController.position.maxScrollExtent,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+            );
+          }
         });
       }
     } catch (_) {
@@ -146,6 +157,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                       : _messages.isEmpty
                           ? Center(child: Text(fr ? 'Start the conversation.' : 'ابدأ المحادثة بإرسال رسالة.'))
                           : ListView.builder(
+                              controller: _scrollController,
                               padding: const EdgeInsets.all(14),
                               itemCount: _messages.length,
                               itemBuilder: (context, index) {
@@ -198,6 +210,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                         controller: _message,
                         minLines: 1,
                         maxLines: 4,
+                        maxLength: 2000,
                         textInputAction: TextInputAction.newline,
                         decoration: InputDecoration(
                           hintText: fr ? 'Write a message...' : 'اكتب رسالة...',
