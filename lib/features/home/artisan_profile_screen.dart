@@ -6,6 +6,7 @@ import '../../core/subscription_dates.dart';
 import 'artisan_services_screen.dart';
 import 'artisan_requests_screen.dart';
 import 'artisan_subscription_screen.dart';
+import 'notifications_screen.dart';
 import 'artisan_portfolio_screen.dart';
 
 class ArtisanProfileScreen extends StatefulWidget {
@@ -183,6 +184,13 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
           backgroundColor: const Color(0xFF0E5A41),
           foregroundColor: Colors.white,
           actions: [
+            IconButton(
+              tooltip: fr ? 'Notifications' : 'الإشعارات',
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => NotificationsScreen(onLocaleChanged: widget.onLocaleChanged),
+              )),
+              icon: const Icon(Icons.notifications_outlined),
+            ),
             IconButton(
               tooltip: fr ? 'Refresh profile and subscription' : 'تحديث الملف والاشتراك',
               onPressed: _load,
