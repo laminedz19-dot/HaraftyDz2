@@ -28,7 +28,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
     if (user == null) return [];
     return await _client
         .from('service_requests')
-        .select('id,artisan_id,description,status,proposed_at,created_at')
+        .select('id,artisan_id,description,status,proposed_at,created_at,reviews(id,rating,body)')
         .eq('customer_id', user.id)
         .order('created_at', ascending: false);
   }
@@ -71,6 +71,78 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
     final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
     if (date == null) return '';
     return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+  }
+
+  Future<void> _writeReview(Map<String, dynamic> request) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    var rating = 5;
+    final body = TextEditingController();
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: Text(_fr ? 'Rate this service' : 'قيّم هذه الخدمة'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_fr ? 'How was your experience?' : 'كيف كانت تجربتك مع الحرفي؟'),
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.center,
+                children: List.generate(5, (index) => IconButton(
+                  tooltip: '${index + 1}/5',
+                  onPressed: () => refresh(() => rating = index + 1),
+                  icon: Icon(
+                    index < rating ? Icons.star_rounded : Icons.star_outline_rounded,
+                    color: const Color(0xFFE0A52B),
+                    size: 32,
+                  ),
+                )),
+              ),
+              TextField(
+                controller: body,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 500,
+                decoration: InputDecoration(
+                  labelText: _fr ? 'Comment (optional)' : 'تعليق (اختياري)',
+                  hintText: _fr ? 'Share a useful detail about the service' : 'شارك رأيك حول جودة الخدمة',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(_fr ? 'Cancel' : 'إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(_fr ? 'Submit review' : 'إرسال التقييم')),
+          ],
+        ),
+      ),
+    );
+    if (submitted == true) {
+      try {
+        await _client.from('reviews').insert({
+          'request_id': request['id'],
+          'customer_id': user.id,
+          'artisan_id': request['artisan_id'],
+          'rating': rating,
+          'body': body.text.trim().isEmpty ? null : body.text.trim(),
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(_fr ? 'Thank you for your review.' : 'شكراً لك، تم إرسال تقييمك.'),
+          ));
+          setState(() => _requestsFuture = _load());
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(_fr ? 'Could not submit the review. It may already exist.' : 'تعذّر إرسال التقييم، ربما سبق تقييم هذا الطلب.'),
+          ));
+        }
+      }
+    }
+    body.dispose();
   }
 
   @override
@@ -150,6 +222,31 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
                         if (row['proposed_at'] != null) ...[
                           const SizedBox(height: 8),
                           Text(fr ? 'Suggested date: ${_date(row['proposed_at'])}' : 'التاريخ المقترح: ${_date(row['proposed_at'])}', style: const TextStyle(color: Colors.black54)),
+                        ],
+                        if (status == 'completed') ...[
+                          const SizedBox(height: 12),
+                          Builder(builder: (context) {
+                            final reviewValue = row['reviews'];
+                            final review = reviewValue is Map<String, dynamic>
+                                ? reviewValue
+                                : (reviewValue is List && reviewValue.isNotEmpty ? reviewValue.first as Map<String, dynamic> : null);
+                            if (review != null) {
+                              final stars = (review['rating'] as num?)?.toInt() ?? 0;
+                              return Row(children: [
+                                const Icon(Icons.star_rounded, color: Color(0xFFE0A52B)),
+                                const SizedBox(width: 5),
+                                Text(fr ? 'Your review: $stars/5' : 'تقييمك: $stars/5', style: const TextStyle(fontWeight: FontWeight.w600)),
+                              ]);
+                            }
+                            return Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: OutlinedButton.icon(
+                                onPressed: () => _writeReview(row),
+                                icon: const Icon(Icons.star_outline_rounded),
+                                label: Text(fr ? 'Rate this service' : 'قيّم الخدمة'),
+                              ),
+                            );
+                          }),
                         ],
                       ]),
                     ),
