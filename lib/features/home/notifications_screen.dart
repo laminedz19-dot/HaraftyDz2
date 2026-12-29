@@ -37,9 +37,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Future<void> _markRead(Map<String, dynamic> row) async {
     if (row['read_at'] != null) return;
     try {
-      await _client.from('notifications').update({
-        'read_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', row['id']);
+      final user = _client.auth.currentUser;
+      if (user == null) return;
+      await _client
+          .from('notifications')
+          .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+          .eq('id', row['id'])
+          .eq('user_id', user.id);
       if (mounted) setState(() => _future = _load());
     } catch (_) {
       if (mounted) {
