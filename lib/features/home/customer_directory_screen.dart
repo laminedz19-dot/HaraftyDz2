@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -29,6 +31,8 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
   List<Map<String, dynamic>> _communes = [];
   String? _categoryId;
   int _revision = 0;
+  String _searchTerm = '';
+  Timer? _searchDebounce;
   late Future<int> _unreadCountFuture;
 
   SupabaseClient get _client => Supabase.instance.client;
@@ -46,11 +50,30 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
     _unreadCountFuture = _loadUnreadCount();
     _referencesFuture = _loadReferences();
     _artisansFuture = _loadArtisans();
-    _search.addListener(() => setState(() {}));
+    _search.addListener(_onSearchChanged);
+  }
+
+  void _onSearchChanged() {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
+      setState(() => _searchTerm = _normalizeSearchText(_search.text));
+    });
+  }
+
+  String _normalizeSearchText(String value) {
+    return value
+        .toLowerCase()
+        .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u0640]'), '')
+        .replaceAll(RegExp(r'[أإآٱ]'), 'ا')
+        .replaceAll('ى', 'ي')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -308,6 +331,13 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                             filled: true,
                             fillColor: Colors.white,
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                            suffixIcon: _search.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: fr ? 'Effacer la recherche' : 'مسح البحث',
+                                    onPressed: _search.clear,
+                                    icon: const Icon(Icons.close_rounded),
+                                  ),
                           ),
                         ),
                       ],
@@ -426,18 +456,18 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                         padding: EdgeInsets.all(28),
                         child: Center(child: CircularProgressIndicator()),
                       );
-                      final term = _search.text.trim().toLowerCase();
+                      final term = _searchTerm;
                       final artisans = snapshot.data!.where((item) {
                         final row = item as Map<String, dynamic>;
                         final profile = row['profiles'] as Map<String, dynamic>?;
                         final category = row['categories'] as Map<String, dynamic>?;
-                        final name = profile?['display_name']?.toString().toLowerCase() ?? '';
-                        final bio = row['bio']?.toString().toLowerCase() ?? '';
-                        final profession = _name(category, fr).toLowerCase();
+                        final name = _normalizeSearchText(profile?['display_name']?.toString() ?? '');
+                        final bio = _normalizeSearchText(row['bio']?.toString() ?? '');
+                        final profession = _normalizeSearchText(_name(category, fr));
                         final services = (row['artisan_services'] as List<dynamic>? ?? [])
                             .whereType<Map<String, dynamic>>()
                             .where((service) => service['is_active'] == true)
-                            .map((service) => '${service['title'] ?? ''} ${service['description'] ?? ''}'.toLowerCase())
+                            .map((service) => _normalizeSearchText('${service['title'] ?? ''} ${service['description'] ?? ''}'))
                             .join(' ');
                         return term.isEmpty || name.contains(term) || bio.contains(term) || profession.contains(term) || services.contains(term);
                       }).toList();
