@@ -202,10 +202,10 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
     return Directionality(
       textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F6F0),
+        backgroundColor: const Color(0xFFF4F6FA),
         appBar: AppBar(
           title: Text(fr ? 'Artisan details' : 'ملف الحرفي'),
-          backgroundColor: const Color(0xFF0E5A41),
+          backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
           actions: [
             TextButton(
@@ -222,13 +222,13 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                 padding: const EdgeInsets.all(18),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    const CircleAvatar(radius: 28, backgroundColor: Color(0xFFE5F1EA), child: Icon(Icons.handyman_outlined, size: 30, color: Color(0xFF0E5A41))),
+                    const CircleAvatar(radius: 28, backgroundColor: Color(0xFFEAF1F8), child: Icon(Icons.handyman_outlined, size: 30, color: Color(0xFF193A63))),
                     const SizedBox(width: 12),
                     Expanded(child: Text(widget.artisanName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
                   ]),
                   if (widget.categoryName.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    Text(widget.categoryName, style: const TextStyle(color: Color(0xFF0E5A41), fontWeight: FontWeight.w600)),
+                    Text(widget.categoryName, style: const TextStyle(color: Color(0xFF193A63), fontWeight: FontWeight.w600)),
                   ],
                   if (widget.location.isNotEmpty) ...[
                     const SizedBox(height: 8),
@@ -252,7 +252,7 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                           onPressed: () => _contactArtisan(whatsapp: true),
                           icon: const Icon(Icons.chat_outlined),
                           label: const Text('WhatsApp'),
-                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF168653)),
+                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF245B91)),
                         ),
                       ),
                     ]),
@@ -324,7 +324,7 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) => const SizedBox(
                                   width: 190,
-                                  child: ColoredBox(color: Color(0xFFE5F1EA), child: Icon(Icons.broken_image_outlined)),
+                                  child: ColoredBox(color: Color(0xFFEAF1F8), child: Icon(Icons.broken_image_outlined)),
                                 ),
                               ),
                             ),
@@ -361,7 +361,7 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                       padding: const EdgeInsets.all(16),
                       child: Row(
                         children: [
-                          const Icon(Icons.rate_review_outlined, color: Color(0xFF0E5A41), size: 28),
+                          const Icon(Icons.rate_review_outlined, color: Color(0xFF193A63), size: 28),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
@@ -439,7 +439,7 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                             Text(service['description'].toString(), style: const TextStyle(height: 1.45)),
                           ],
                           const SizedBox(height: 10),
-                          Text(_price(service), style: const TextStyle(color: Color(0xFF0E5A41), fontWeight: FontWeight.w700)),
+                          Text(_price(service), style: const TextStyle(color: Color(0xFF193A63), fontWeight: FontWeight.w700)),
                           const SizedBox(height: 12),
                           SizedBox(
                             width: double.infinity,
@@ -449,7 +449,7 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                               label: Text(widget.isGuest
                                   ? (fr ? 'Sign in to request this service' : 'سجّل الدخول لطلب هذه الخدمة')
                                   : (fr ? 'Request this service' : 'اطلب هذه الخدمة')),
-                              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF193A63)),
                             ),
                           ),
                         ]),
