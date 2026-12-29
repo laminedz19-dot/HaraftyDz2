@@ -64,7 +64,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
     switch (value) {
       case 'accepted':
       case 'completed':
-        return const Color(0xFF0E5A41);
+        return const Color(0xFF193A63);
       case 'rejected':
       case 'cancelled':
         return Colors.red.shade700;
@@ -211,10 +211,10 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
     return Directionality(
       textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F6F0),
+        backgroundColor: const Color(0xFFF4F6FA),
         appBar: AppBar(
           title: Text(fr ? 'My requests' : 'طلباتي'),
-          backgroundColor: const Color(0xFF0E5A41),
+          backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
           actions: [
             TextButton(
@@ -248,7 +248,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.inbox_outlined, size: 58, color: Color(0xFF0E5A41)),
+                    const Icon(Icons.inbox_outlined, size: 58, color: Color(0xFF193A63)),
                     const SizedBox(height: 12),
                     Text(fr ? 'You have not sent any requests yet.' : 'ما بعثتش حتى طلب خدمة لحد الآن.', textAlign: TextAlign.center),
                   ]),
