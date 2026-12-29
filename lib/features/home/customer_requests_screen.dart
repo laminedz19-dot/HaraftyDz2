@@ -303,22 +303,6 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
                               ),
                           ],
                         ),
-                        /*
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: OutlinedButton.icon(
-                            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => ConversationScreen(
-                                requestId: row['id'].toString(),
-                                title: fr ? 'Chat with artisan' : 'محادثة مع الحرفي',
-                                onLocaleChanged: widget.onLocaleChanged,
-                              ),
-                            )),
-                            icon: const Icon(Icons.chat_bubble_outline_rounded),
-                            label: Text(fr ? 'Open conversation' : 'فتح المحادثة'),
-                          ),
-                        ),
-                        */
                         if (status == 'completed') ...[
                           const SizedBox(height: 12),
                           Builder(builder: (context) {
