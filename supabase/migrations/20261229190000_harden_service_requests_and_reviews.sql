@@ -173,6 +173,18 @@ on table public.reviews to anon, authenticated;
 grant insert (request_id, customer_id, artisan_id, rating, body)
 on table public.reviews to authenticated;
 
+-- Favorites are private per customer. Anonymous access is unnecessary.
+drop policy if exists "customer favorites own" on public.favorites;
+create policy "customer favorites own"
+on public.favorites
+for all
+to authenticated
+using (customer_id = (select auth.uid()))
+with check (customer_id = (select auth.uid()));
+
+revoke all privileges on table public.favorites from anon;
+grant select, insert, delete on table public.favorites to authenticated;
+
 -- Keep the database status vocabulary aligned with the app and notification code.
 do $$
 begin
