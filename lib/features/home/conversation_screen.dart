@@ -269,19 +269,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
       if (conversation == null) {
         throw StateError('Conversation not available for this request.');
       }
-      if (!_isSameSignedInUser(currentUser.id)) {
-        await _clearForChangedSession();
-        return;
-      }
+      if (!_isSameSignedInUser(currentUser.id)) return;
       final id = conversation['id'].toString();
 
       // Start listening before the initial query so messages arriving during
       // loading are captured and can be merged with the fetched snapshot.
       await _subscribeToMessages(id);
-      if (!_isSameSignedInUser(currentUser.id)) {
-        await _clearForChangedSession();
-        return;
-      }
+      if (!_isSameSignedInUser(currentUser.id)) return;
       final rows = await _client
           .from('messages')
           .select('id,sender_id,body,created_at,read_at')
@@ -302,10 +296,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
             .from('messages')
             .update({'read_at': readAt})
             .inFilter('id', unread);
-        if (!_isSameSignedInUser(currentUser.id)) {
-          await _clearForChangedSession();
-          return;
-        }
+        if (!_isSameSignedInUser(currentUser.id)) return;
         final unreadIds = unread.map((id) => id.toString()).toSet();
         for (final row in rows) {
           if (unreadIds.contains(row['id'].toString())) {
@@ -333,6 +324,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
         });
       }
     } catch (_) {
+      if (!_isSameSignedInUser(currentUser.id)) return;
       if (mounted) setState(() {
         _loading = false;
         _error = _fr ? 'Conversation unavailable. Refresh and try again.' : 'المحادثة غير متاحة. حدّث الصفحة وحاول مجدداً.';
