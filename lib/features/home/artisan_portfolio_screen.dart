@@ -48,6 +48,8 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
     );
     if (picked == null || !mounted) return;
     setState(() => _uploading = true);
+    String? uploadedPath;
+    bool metadataSaved = false;
     try {
       final bytes = await picked.readAsBytes();
       if (bytes.length > 5 * 1024 * 1024) {
@@ -63,6 +65,7 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
               ? 'image/webp'
               : 'image/jpeg';
       final path = '${user.id}/portfolio_${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
+      uploadedPath = path;
       await _client.storage.from('artisan-portfolio').uploadBinary(
             path,
             bytes,
@@ -73,6 +76,8 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
         'media_type': 'image',
         'storage_path': path,
       });
+      metadataSaved = true;
+      uploadedPath = null;
       if (mounted) {
         setState(() => _itemsFuture = _load());
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -80,6 +85,13 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
         ));
       }
     } catch (error) {
+      if (uploadedPath != null && !metadataSaved) {
+        try {
+          await _client.storage.from('artisan-portfolio').remove([uploadedPath]);
+        } catch (_) {
+          // Preserve the original upload error; a later storage cleanup can remove the orphan.
+        }
+      }
       if (mounted) {
         final message = error.toString().contains('image_too_large')
             ? (_fr ? 'Choose an image smaller than 5 MB.' : 'اختر صورة حجمها أقل من 5 ميغابايت.')
