@@ -92,10 +92,10 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
     return Directionality(
       textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F6F0),
+        backgroundColor: const Color(0xFFF4F6FA),
         appBar: AppBar(
           title: const Text('حرفتي DZ'),
-          backgroundColor: const Color(0xFF0E5A41),
+          backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
           actions: [
             FutureBuilder<int>(
@@ -155,7 +155,7 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
                 padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF06291D), Color(0xFF0E5A41)],
+                    colors: [Color(0xFF102744), Color(0xFF193A63)],
                     begin: Alignment.topRight,
                     end: Alignment.bottomLeft,
                   ),
@@ -166,7 +166,7 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
                   children: [
                     Icon(
                       _isAdmin ? Icons.admin_panel_settings_outlined : Icons.fact_check_outlined,
-                      color: const Color(0xFFE7B64C),
+                      color: const Color(0xFFD9A441),
                       size: 42,
                     ),
                     const SizedBox(height: 16),
@@ -182,7 +182,7 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
                     Text(
                       widget.displayName,
                       style: const TextStyle(
-                        color: Color(0xFFE7B64C),
+                        color: Color(0xFFD9A441),
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
@@ -262,7 +262,7 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
                     icon: const Icon(Icons.flag_outlined),
                     label: Text(fr ? 'Gérer les signalements' : 'مراجعة البلاغات وإدارتها'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF0E5A41),
+                      backgroundColor: const Color(0xFF193A63),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
@@ -283,7 +283,7 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
                         ? 'Subscriptions, plans, payments and requests'
                         : 'إدارة الاشتراكات والخطط وطرق الدفع والطلبات'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF0E5A41),
+                      foregroundColor: const Color(0xFF193A63),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
@@ -324,16 +324,16 @@ class _StatCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(17),
-          border: Border.all(color: const Color(0xFFE8E3D8)),
+          border: Border.all(color: const Color(0xFFDCE3ED)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Icon(icon, color: const Color(0xFF0E5A41), size: 25),
+            Icon(icon, color: const Color(0xFF193A63), size: 25),
             Text(
               value.toString(),
-              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold, color: Color(0xFF0E5A41)),
+              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold, color: Color(0xFF193A63)),
             ),
             Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
           ],
@@ -358,11 +358,11 @@ class _InfoCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(17),
-          border: Border.all(color: const Color(0xFFE8E3D8)),
+          border: Border.all(color: const Color(0xFFDCE3ED)),
         ),
         child: Row(
           children: [
-            Icon(icon, color: const Color(0xFF0E5A41), size: 28),
+            Icon(icon, color: const Color(0xFF193A63), size: 28),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
