@@ -351,11 +351,12 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                     ),
                     items: [
                       DropdownMenuItem<String>(value: null, child: Text(fr ? 'Toutes les wilayas' : 'كل الولايات')),
-                      ...wilayas.map((item) {
-                        final row = item as Map<String, dynamic>;
+                      ...wilayas.asMap().entries.map((entry) {
+                        final row = entry.value as Map<String, dynamic>;
+                        final number = entry.key + 1;
                         return DropdownMenuItem<String>(
                           value: row['id']?.toString(),
-                          child: Text('${row['code'] ?? ''} - ${_name(row, fr)}'),
+                          child: Text('$number - ${_name(row, fr)}'),
                         );
                       }),
                     ],
@@ -373,7 +374,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                     ),
                     items: [
                       DropdownMenuItem<String>(value: null, child: Text(fr ? 'Toutes les communes' : 'كل البلديات')),
-                      ..._communes.map((row) => DropdownMenuItem<String>(value: row['id'].toString(), child: Text(_name(row, fr)))),
+                      ..._communes.asMap().entries.map((entry) => DropdownMenuItem<String>(value: entry.value['id'].toString(), child: Text('${entry.key + 1} - ${_name(entry.value, fr)}'))),
                     ],
                     onChanged: _wilayaId == null ? null : (value) => _applyFilters(communeId: value, clearCommune: value == null),
                   ),
