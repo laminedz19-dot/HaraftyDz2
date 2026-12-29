@@ -314,7 +314,31 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Text(fr ? 'Filtrer les résultats' : 'تصفية النتائج', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          fr ? 'Filtrer les résultats' : 'تصفية النتائج',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                        ),
+                      ),
+                      if (_wilayaId != null || _communeId != null || _categoryId != null)
+                        TextButton.icon(
+                          onPressed: () {
+                            setState(() {
+                              _wilayaId = null;
+                              _communeId = null;
+                              _categoryId = null;
+                              _communes = [];
+                              _artisansFuture = _loadArtisans();
+                              _revision++;
+                            });
+                          },
+                          icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+                          label: Text(fr ? 'Effacer' : 'مسح الفلاتر'),
+                        ),
+                    ],
+                  ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     value: _wilayaId,
