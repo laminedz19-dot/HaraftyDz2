@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_text.dart';
+import '../../core/subscription_dates.dart';
 
 class AdminOperationsScreen extends StatefulWidget {
   const AdminOperationsScreen({super.key, required this.onLocaleChanged});
@@ -385,7 +386,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         'reviewed_at': now.toIso8601String(),
         if (approve) ...{
           'starts_at': subscriptionStart.toIso8601String(),
-          'ends_at': _addMonthsClamped(
+          'ends_at': addMonthsClamped(
             subscriptionStart,
             (row['duration_months'] as num?)?.toInt() ?? 1,
           ).toIso8601String(),
@@ -516,26 +517,6 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
     } finally {
       if (mounted) setState(() => _updatingId = null);
     }
-  }
-
-  DateTime _addMonthsClamped(DateTime date, int months) {
-    final targetMonth = date.month + months;
-    final firstOfTargetMonth = DateTime.utc(date.year, targetMonth, 1);
-    final lastDay = DateTime.utc(
-      firstOfTargetMonth.year,
-      firstOfTargetMonth.month + 1,
-      0,
-    ).day;
-    return DateTime.utc(
-      firstOfTargetMonth.year,
-      firstOfTargetMonth.month,
-      date.day.clamp(1, lastDay).toInt(),
-      date.hour,
-      date.minute,
-      date.second,
-      date.millisecond,
-      date.microsecond,
-    );
   }
 
   String _date(dynamic value) {
