@@ -41,18 +41,30 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
     if (_uploading) return;
     final user = _client.auth.currentUser;
     if (user == null) return;
-    final picked = await _picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 82,
-      maxWidth: 1800,
-    );
+    XFile? picked;
+    try {
+      picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 82,
+        maxWidth: 1800,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr
+              ? 'Could not open the photo picker: $error'
+              : 'تعذّر فتح معرض الصور: $error'),
+        ));
+      }
+      return;
+    }
     if (picked == null || !mounted) return;
     setState(() => _uploading = true);
     String? uploadedPath;
     bool metadataSaved = false;
     try {
       final bytes = await picked.readAsBytes();
-      if (bytes.length > 5 * 1024 * 1024) {
+      if (bytes.length > 15 * 1024 * 1024) {
         throw StateError('image_too_large');
       }
       final extension = picked.name.split('.').last.toLowerCase();
@@ -94,9 +106,14 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
       }
       if (mounted) {
         final message = error.toString().contains('image_too_large')
-            ? (_fr ? 'Choose an image smaller than 5 MB.' : 'اختر صورة حجمها أقل من 5 ميغابايت.')
-            : (_fr ? 'Could not upload this image. Please try again.' : 'تعذّر رفع الصورة. حاول مرة أخرى.');
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+            ? (_fr ? 'Choose an image smaller than 15 MB.' : 'اختر صورة حجمها أقل من 15 ميغابايت.')
+            : (_fr
+                ? 'Upload failed. Check your connection and permissions. Details: $error'
+                : 'فشل رفع الصورة. تحقق من الاتصال والصلاحيات. تفاصيل الخطأ: $error');
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(message, maxLines: 4, overflow: TextOverflow.ellipsis),
+          duration: const Duration(seconds: 8),
+        ));
       }
     } finally {
       if (mounted) setState(() => _uploading = false);
