@@ -110,6 +110,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
           .select('id,sender_id,body,created_at,read_at')
           .eq('conversation_id', id)
           .order('created_at');
+      final userId = _client.auth.currentUser?.id;
+      final unread = rows
+          .where((row) => row['sender_id'] != userId && row['read_at'] == null)
+          .map((row) => row['id'])
+          .toList();
+      if (unread.isNotEmpty) {
+        await _client
+            .from('messages')
+            .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+            .inFilter('id', unread);
+      }
       if (!mounted) return;
       setState(() => _messages = rows.cast<Map<String, dynamic>>());
     } catch (_) {
@@ -205,7 +216,20 @@ class _ConversationScreenState extends State<ConversationScreen> {
                                       children: [
                                         Text(row['body']?.toString() ?? '', style: TextStyle(color: mine ? Colors.white : Colors.black87, height: 1.4)),
                                         const SizedBox(height: 4),
-                                        Text(_time(row['created_at']), style: TextStyle(color: mine ? Colors.white70 : Colors.black45, fontSize: 10)),
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(_time(row['created_at']), style: TextStyle(color: mine ? Colors.white70 : Colors.black45, fontSize: 10)),
+                                            if (mine) ...[
+                                              const SizedBox(width: 4),
+                                              Icon(
+                                                row['read_at'] == null ? Icons.done_rounded : Icons.done_all_rounded,
+                                                size: 14,
+                                                color: row['read_at'] == null ? Colors.white70 : const Color(0xFF8CE6B2),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
                                       ],
                                     ),
                                   ),
