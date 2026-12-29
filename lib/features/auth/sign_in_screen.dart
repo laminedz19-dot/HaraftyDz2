@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_text.dart';
 
-const _emeraldDeep = Color(0xFF06291D);
-const _emerald = Color(0xFF0E5A41);
-const _gold = Color(0xFFE7B64C);
-const _paper = Color(0xFFF8F6F0);
+const _emeraldDeep = Color(0xFF102744);
+const _emerald = Color(0xFF193A63);
+const _gold = Color(0xFFD9A441);
+const _paper = Color(0xFFF4F6FA);
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key, required this.onLocaleChanged, required this.onBrowseGuest});
@@ -207,7 +207,7 @@ class _SignInScreenState extends State<SignInScreen> {
                                 padding: const EdgeInsets.all(12),
                                 margin: const EdgeInsets.only(bottom: 14),
                                 decoration: BoxDecoration(
-                                  color: _messageIsError ? const Color(0xFFFFE8E5) : const Color(0xFFDDF1E7),
+                                  color: _messageIsError ? const Color(0xFFFFE8E5) : const Color(0xFFEAF1F8),
                                   borderRadius: BorderRadius.circular(13),
                                 ),
                                 child: Text(_message!, textAlign: TextAlign.center, style: TextStyle(color: _messageIsError ? const Color(0xFF9D2820) : _emeraldDeep, height: 1.4)),
