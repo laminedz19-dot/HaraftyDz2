@@ -32,4 +32,3 @@ drop trigger if exists notify_conversation_members_on_new_message on public.mess
 create trigger notify_conversation_members_on_new_message
 after insert on public.messages
 for each row execute function public.notify_conversation_members_on_new_message();
-;\n
