@@ -93,7 +93,28 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
     if (_wilayaId != null) query = query.eq('wilaya_id', _wilayaId!);
     if (_communeId != null) query = query.eq('commune_id', _communeId!);
     if (_categoryId != null) query = query.eq('category_id', _categoryId!);
-    return await query;
+    final rows = await query;
+    double ratingOf(dynamic item) {
+      final reviews = (item['reviews'] as List<dynamic>? ?? []);
+      if (reviews.isEmpty) return 0;
+      final total = reviews.fold<double>(
+        0,
+        (sum, review) => sum + ((review['rating'] as num?)?.toDouble() ?? 0),
+      );
+      return total / reviews.length;
+    }
+
+    rows.sort((left, right) {
+      final leftVerified = left['verified_at'] != null;
+      final rightVerified = right['verified_at'] != null;
+      if (leftVerified != rightVerified) return rightVerified ? 1 : -1;
+      final ratingComparison = ratingOf(right).compareTo(ratingOf(left));
+      if (ratingComparison != 0) return ratingComparison;
+      final leftExperience = (left['experience_years'] as num?)?.toDouble() ?? 0;
+      final rightExperience = (right['experience_years'] as num?)?.toDouble() ?? 0;
+      return rightExperience.compareTo(leftExperience);
+    });
+    return rows;
   }
 
   Future<void> _applyFilters({String? wilayaId, String? communeId, String? categoryId, bool clearWilaya = false, bool clearCommune = false, bool clearCategory = false}) async {
