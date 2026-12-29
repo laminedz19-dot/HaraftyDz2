@@ -102,7 +102,7 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
                       }
                     }
                   },
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF193A63)),
                   child: Text(_fr ? 'Enregistrer' : 'حفظ'),
                 ),
               ]),
@@ -146,10 +146,10 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
     return Directionality(
       textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F6F0),
+        backgroundColor: const Color(0xFFF4F6FA),
         appBar: AppBar(
           title: Text(fr ? 'Mes services' : 'خدماتي'),
-          backgroundColor: const Color(0xFF0E5A41),
+          backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
           actions: [
             TextButton(onPressed: () => widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr')), child: Text(fr ? 'العربية' : 'Français', style: const TextStyle(color: Colors.white))),
@@ -157,7 +157,7 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
         ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => _openEditor(),
-          backgroundColor: const Color(0xFF0E5A41),
+          backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
           icon: const Icon(Icons.add),
           label: Text(fr ? 'Ajouter' : 'إضافة خدمة'),
@@ -187,7 +187,7 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
                     if (_error == null && _services.isEmpty) Padding(
                       padding: const EdgeInsets.only(top: 80),
                       child: Column(children: [
-                        const Icon(Icons.home_repair_service_outlined, size: 58, color: Color(0xFF0E5A41)),
+                        const Icon(Icons.home_repair_service_outlined, size: 58, color: Color(0xFF193A63)),
                         const SizedBox(height: 12),
                         Text(fr ? 'Aucun service pour le moment' : 'لم تضف أي خدمة بعد', style: Theme.of(context).textTheme.titleMedium),
                         const SizedBox(height: 6),
@@ -220,11 +220,11 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
                             ]),
                             if ((service['description'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(service['description'].toString())),
                             const SizedBox(height: 8),
-                            Text(price, style: const TextStyle(color: Color(0xFF0E5A41), fontWeight: FontWeight.w600)),
+                            Text(price, style: const TextStyle(color: Color(0xFF193A63), fontWeight: FontWeight.w600)),
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
                               value: service['is_active'] as bool,
-                              activeColor: const Color(0xFF0E5A41),
+                              activeColor: const Color(0xFF193A63),
                               title: Text(fr ? 'Visible aux clients' : 'إظهار الخدمة للزبائن'),
                               onChanged: (value) => _toggle(service, value),
                             ),
