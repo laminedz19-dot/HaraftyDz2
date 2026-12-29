@@ -63,7 +63,6 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
   }
 
   @override
-  @override
   void initState() {
     super.initState();
     _unreadCountFuture = _loadUnreadCount();
