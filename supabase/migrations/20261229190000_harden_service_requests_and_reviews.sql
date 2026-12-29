@@ -137,15 +137,26 @@ create trigger validate_review_for_completed_request
 before insert on public.reviews
 for each row execute function public.validate_review_for_completed_request();
 
--- The customer screen already supports cancellation, but the database previously
--- had no customer UPDATE policy. The trigger above limits it to pending -> cancelled.
+-- Consolidate participant UPDATE policies. The trigger above enforces each role's
+-- permitted state transitions and prevents edits to immutable request details.
+drop policy if exists "admin requests update" on public.service_requests;
+drop policy if exists "artisan requests update own" on public.service_requests;
 drop policy if exists "customer cancel own pending request" on public.service_requests;
-create policy "customer cancel own pending request"
+
+create policy "service request participants update"
 on public.service_requests
 for update
 to authenticated
-using (customer_id = (select auth.uid()))
-with check (customer_id = (select auth.uid()));
+using (
+  public.has_role((select auth.uid()), 'admin'::public.app_role)
+  or customer_id = (select auth.uid())
+  or artisan_id = (select auth.uid())
+)
+with check (
+  public.has_role((select auth.uid()), 'admin'::public.app_role)
+  or customer_id = (select auth.uid())
+  or artisan_id = (select auth.uid())
+);
 
 -- Keep the database status vocabulary aligned with the app and notification code.
 do $$
