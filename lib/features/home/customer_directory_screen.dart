@@ -33,6 +33,8 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
   int _revision = 0;
   String _searchTerm = '';
   Timer? _searchDebounce;
+  static const int _pageSize = 10;
+  int _visibleCount = _pageSize;
   late Future<int> _unreadCountFuture;
 
   SupabaseClient get _client => Supabase.instance.client;
@@ -57,7 +59,10 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 250), () {
       if (!mounted) return;
-      setState(() => _searchTerm = _normalizeSearchText(_search.text));
+      setState(() {
+        _searchTerm = _normalizeSearchText(_search.text);
+        _visibleCount = _pageSize;
+      });
     });
   }
 
@@ -152,6 +157,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
       else if (categoryId != null) _categoryId = categoryId;
       if (clearWilaya) _communes = [];
       _artisansFuture = _loadArtisans();
+      _visibleCount = _pageSize;
       _revision++;
     });
     if (nextWilaya != null && (clearWilaya == false) && (wilayaId != null)) {
@@ -361,6 +367,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                               _categoryId = null;
                               _communes = [];
                               _artisansFuture = _loadArtisans();
+                              _visibleCount = _pageSize;
                               _revision++;
                             });
                           },
@@ -436,7 +443,10 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                       Expanded(child: Text(fr ? 'Annonces de services' : 'إعلانات الخدمات', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
                       IconButton(
                         tooltip: fr ? 'Actualiser' : 'تحديث',
-                        onPressed: () => setState(() => _artisansFuture = _loadArtisans()),
+                        onPressed: () => setState(() {
+                          _visibleCount = _pageSize;
+                          _artisansFuture = _loadArtisans();
+                        }),
                         icon: const Icon(Icons.refresh_rounded),
                       ),
                     ],
@@ -478,8 +488,20 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                               : 'ما لقيناش إعلانات بهذه المعايير. جرّب ولاية أو تخصصاً آخر.',
                         );
                       }
+                      final visibleArtisans = artisans.take(_visibleCount).toList();
                       return Column(
-                        children: artisans.map((item) {
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Text(
+                              fr
+                                  ? 'Showing ${visibleArtisans.length} of ${artisans.length} listings'
+                                  : 'عرض ${visibleArtisans.length} من أصل ${artisans.length} إعلان',
+                              style: const TextStyle(color: Colors.black54, fontSize: 12),
+                            ),
+                          ),
+                          ...visibleArtisans.map((item) {
                           final row = item as Map<String, dynamic>;
                           final profile = row['profiles'] as Map<String, dynamic>? ?? {};
                           final category = row['categories'] as Map<String, dynamic>?;
@@ -641,7 +663,20 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                               ),
                             ),
                           );
-                        }).toList(),
+                        }),
+                          if (visibleArtisans.length < artisans.length) ...[
+                            const SizedBox(height: 4),
+                            OutlinedButton.icon(
+                              onPressed: () => setState(() {
+                                _visibleCount = (_visibleCount + _pageSize).clamp(0, artisans.length);
+                              }),
+                              icon: const Icon(Icons.expand_more_rounded),
+                              label: Text(
+                                fr ? 'Show more listings' : 'عرض المزيد من الإعلانات',
+                              ),
+                            ),
+                          ],
+                        ],
                       );
                     },
                   ),
