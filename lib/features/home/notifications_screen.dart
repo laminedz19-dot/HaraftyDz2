@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
+import 'artisan_requests_screen.dart';
 import 'conversation_screen.dart';
+import 'customer_requests_screen.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key, required this.onLocaleChanged});
@@ -194,7 +196,26 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Future<void> _openNotification(Map<String, dynamic> row) async {
     await _markRead(row);
-    if (row['kind'] != 'new_message' || !mounted) return;
+    if (!mounted) return;
+
+    final kind = row['kind']?.toString();
+    if (kind == 'new_service_request') {
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ArtisanRequestsScreen(
+          onLocaleChanged: widget.onLocaleChanged,
+        ),
+      ));
+      return;
+    }
+    if (kind == 'request_status_changed') {
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => CustomerRequestsScreen(
+          onLocaleChanged: widget.onLocaleChanged,
+        ),
+      ));
+      return;
+    }
+    if (kind != 'new_message') return;
 
     final data = row['data'];
     final conversationId = data is Map
