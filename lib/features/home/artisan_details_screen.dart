@@ -35,6 +35,7 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
   late Future<List<dynamic>> _servicesFuture;
   late Future<List<dynamic>> _portfolioFuture;
   late Future<List<dynamic>> _reviewsFuture;
+  late Future<List<dynamic>> _availabilityFuture;
   bool _sending = false;
   bool get _fr => AppText.isFrench(context);
 
@@ -44,6 +45,7 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
     _servicesFuture = _loadServices();
     _portfolioFuture = _loadPortfolio();
     _reviewsFuture = _loadReviews();
+    _availabilityFuture = _loadAvailability();
   }
 
   Future<List<dynamic>> _loadServices() async => await _client
@@ -67,6 +69,14 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
       .eq('artisan_id', widget.artisanId)
       .order('created_at', ascending: false)
       .limit(30);
+
+  Future<List<dynamic>> _loadAvailability() async => await _client
+      .from('artisan_availability_slots')
+      .select('weekday,starts_at,ends_at')
+      .eq('artisan_id', widget.artisanId)
+      .eq('is_active', true)
+      .order('weekday')
+      .order('starts_at');
 
   String _price(Map<String, dynamic> service) {
     final low = service['price_min']?.toString();
@@ -287,6 +297,84 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                   ],
                 ]),
               ),
+            ),
+            FutureBuilder<List<dynamic>>(
+              future: _availabilityFuture,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return _ServiceMessage(
+                    text: fr ? 'Working hours could not be loaded.' : 'تعذّر تحميل أوقات عمل الحرفي.',
+                    action: fr ? 'Retry' : 'إعادة المحاولة',
+                    onPressed: () => setState(() => _availabilityFuture = _loadAvailability()),
+                  );
+                }
+                if (!snapshot.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                final slots = snapshot.data!;
+                if (slots.isEmpty) return const SizedBox.shrink();
+                final days = fr
+                    ? const ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
+                    : const ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+                String time(dynamic value) {
+                  final raw = value?.toString() ?? '';
+                  return raw.length >= 5 ? raw.substring(0, 5) : raw;
+                }
+                return Card(
+                  margin: const EdgeInsets.only(top: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          const Icon(Icons.schedule_outlined, color: Color(0xFF193A63)),
+                          const SizedBox(width: 8),
+                          Text(fr ? 'Weekly working hours' : 'أوقات العمل الأسبوعية',
+                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                        ]),
+                        const SizedBox(height: 6),
+                        Text(
+                          fr ? 'Indicative hours only; confirm the appointment with the artisan.'
+                              : 'هذه الأوقات إرشادية فقط؛ يرجى تأكيد الموعد مع الحرفي.',
+                          style: const TextStyle(color: Colors.black54, fontSize: 12),
+                        ),
+                        const SizedBox(height: 10),
+                        for (var day = 1; day <= 7; day++)
+                          if (slots.any((slot) => slot['weekday'].toString() == day.toString()))
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SizedBox(
+                                    width: 88,
+                                    child: Text(days[day - 1], style: const TextStyle(fontWeight: FontWeight.w600)),
+                                  ),
+                                  Expanded(
+                                    child: Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      children: slots
+                                          .where((slot) => slot['weekday'].toString() == day.toString())
+                                          .map((slot) => Chip(
+                                                visualDensity: VisualDensity.compact,
+                                                label: Text('${time(slot['starts_at'])} – ${time(slot['ends_at'])}'),
+                                              ))
+                                          .toList(),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
             FutureBuilder<List<dynamic>>(
               future: _portfolioFuture,
