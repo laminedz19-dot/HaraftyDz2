@@ -43,8 +43,13 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
   Future<int> _loadUnreadCount() async {
     final user = _client.auth.currentUser;
     if (user == null) return 0;
-    final rows = await _client.from('notifications').select('id').eq('user_id', user.id).isFilter('read_at', null).limit(100);
-    return rows.length;
+    final response = await _client
+        .from('notifications')
+        .select('id')
+        .eq('user_id', user.id)
+        .isFilter('read_at', null)
+        .count(CountOption.exact);
+    return response.count;
   }
 
   @override
