@@ -577,10 +577,10 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
     return Directionality(
       textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F6F0),
+        backgroundColor: const Color(0xFFF4F6FA),
         appBar: AppBar(
           title: Text(fr ? 'Administrative requests' : 'إدارة الطلبات الإدارية'),
-          backgroundColor: const Color(0xFF0E5A41),
+          backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
           actions: [
             IconButton(
@@ -596,7 +596,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
           bottom: TabBar(
             controller: _tabs,
             isScrollable: true,
-            indicatorColor: const Color(0xFFE7B64C),
+            indicatorColor: const Color(0xFFD9A441),
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white70,
             tabs: [
@@ -660,7 +660,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
                           const SizedBox(width: 8),
                           Expanded(child: FilledButton(
                             onPressed: _updatingId == id ? null : () => _reviewSubscription(row, approve: true),
-                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF193A63)),
                             child: Text(_fr ? 'Approve' : 'موافقة'),
                           )),
                         ]),
@@ -727,7 +727,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
                           const SizedBox(width: 8),
                           Expanded(child: FilledButton(
                             onPressed: _updatingId == id ? null : () => _reviewDeletion(row, approve: true),
-                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF193A63)),
                             child: Text(fr ? 'Approve' : 'موافقة'),
                           )),
                         ]),
@@ -790,7 +790,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
                           const SizedBox(width: 8),
                           Expanded(child: FilledButton(
                             onPressed: _updatingId == id ? null : () => _reviewVerification(row, approve: true),
-                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF193A63)),
                             child: Text(fr ? 'Approve' : 'موافقة'),
                           )),
                         ]),
