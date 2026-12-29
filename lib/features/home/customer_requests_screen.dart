@@ -74,6 +74,60 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
     return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
   }
 
+  Future<void> _cancelRequest(Map<String, dynamic> request) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_fr ? 'Cancel request?' : 'إلغاء الطلب؟'),
+        content: Text(_fr
+            ? 'You can cancel only while the artisan has not accepted the request.'
+            : 'يمكنك إلغاء الطلب ما دام الحرفي لم يقبله بعد.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(_fr ? 'Keep request' : 'الاحتفاظ بالطلب'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(_fr ? 'Cancel request' : 'إلغاء الطلب'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final updated = await _client
+          .from('service_requests')
+          .update({'status': 'cancelled'})
+          .eq('id', request['id'])
+          .eq('customer_id', user.id)
+          .eq('status', 'pending')
+          .select('id');
+      if (!mounted) return;
+      if (updated.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr
+              ? 'The request could not be cancelled. It may already have changed.'
+              : 'تعذّر إلغاء الطلب، ربما تغيّرت حالته بالفعل.'),
+        ));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr ? 'Request cancelled.' : 'تم إلغاء الطلب.'),
+        ));
+      }
+      setState(() => _requestsFuture = _load());
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_fr
+            ? 'Cancellation is not available for this request.'
+            : 'لا يمكن إلغاء هذا الطلب حالياً.'),
+      ));
+    }
+  }
+
   Future<void> _writeReview(Map<String, dynamic> request) async {
     final user = _client.auth.currentUser;
     if (user == null) return;
@@ -225,6 +279,31 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
                           Text(fr ? 'Suggested date: ${_date(row['proposed_at'])}' : 'التاريخ المقترح: ${_date(row['proposed_at'])}', style: const TextStyle(color: Colors.black54)),
                         ],
                         const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) => ConversationScreen(
+                                  requestId: row['id'].toString(),
+                                  title: fr ? 'Chat with artisan' : 'محادثة مع الحرفي',
+                                  onLocaleChanged: widget.onLocaleChanged,
+                                ),
+                              )),
+                              icon: const Icon(Icons.chat_bubble_outline_rounded),
+                              label: Text(fr ? 'Open conversation' : 'فتح المحادثة'),
+                            ),
+                            if (status == 'pending')
+                              OutlinedButton.icon(
+                                onPressed: () => _cancelRequest(row),
+                                icon: const Icon(Icons.cancel_outlined),
+                                label: Text(fr ? 'Cancel request' : 'إلغاء الطلب'),
+                                style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700),
+                              ),
+                          ],
+                        ),
+                        /*
                         Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: OutlinedButton.icon(
@@ -239,6 +318,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
                             label: Text(fr ? 'Open conversation' : 'فتح المحادثة'),
                           ),
                         ),
+                        */
                         if (status == 'completed') ...[
                           const SizedBox(height: 12),
                           Builder(builder: (context) {
