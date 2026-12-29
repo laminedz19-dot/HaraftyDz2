@@ -473,7 +473,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                         final category = row['categories'] as Map<String, dynamic>?;
                         final name = _normalizeSearchText(profile?['display_name']?.toString() ?? '');
                         final bio = _normalizeSearchText(row['bio']?.toString() ?? '');
-                        final profession = _normalizeSearchText(_name(category, fr));
+                        final profession = _normalizeSearchText('${category?['name_ar'] ?? ''} ${category?['name_fr'] ?? ''}');
                         final services = (row['artisan_services'] as List<dynamic>? ?? [])
                             .whereType<Map<String, dynamic>>()
                             .where((service) => service['is_active'] == true)
