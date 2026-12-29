@@ -83,7 +83,8 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
     digits = digits.replaceAll('+', '');
     if (digits.startsWith('00')) digits = digits.substring(2);
     if (digits.startsWith('0')) digits = '213${digits.substring(1)}';
-    return digits.isEmpty ? null : digits;
+    if (digits.length < 8 || digits.length > 15) return null;
+    return digits;
   }
 
   Future<void> _contactArtisan({required bool whatsapp}) async {
