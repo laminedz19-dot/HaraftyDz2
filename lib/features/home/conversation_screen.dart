@@ -1,0 +1,212 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/app_text.dart';
+
+class ConversationScreen extends StatefulWidget {
+  const ConversationScreen({
+    super.key,
+    required this.requestId,
+    required this.title,
+    required this.onLocaleChanged,
+  });
+
+  final String requestId;
+  final String title;
+  final ValueChanged<Locale> onLocaleChanged;
+
+  @override
+  State<ConversationScreen> createState() => _ConversationScreenState();
+}
+
+class _ConversationScreenState extends State<ConversationScreen> {
+  final _client = Supabase.instance.client;
+  final _message = TextEditingController();
+  String? _conversationId;
+  List<Map<String, dynamic>> _messages = [];
+  bool _loading = true;
+  bool _sending = false;
+  String? _error;
+  bool get _fr => AppText.isFrench(context);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _message.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final conversation = await _client
+          .from('conversations')
+          .select('id')
+          .eq('request_id', widget.requestId)
+          .maybeSingle();
+      if (conversation == null) {
+        throw StateError('Conversation not available for this request.');
+      }
+      final id = conversation['id'].toString();
+      final rows = await _client
+          .from('messages')
+          .select('id,sender_id,body,created_at,read_at')
+          .eq('conversation_id', id)
+          .order('created_at');
+      final userId = _client.auth.currentUser?.id;
+      final unread = rows.where((row) => row['sender_id'] != userId && row['read_at'] == null).map((row) => row['id']).toList();
+      if (unread.isNotEmpty) {
+        await _client.from('messages').update({'read_at': DateTime.now().toUtc().toIso8601String()}).inFilter('id', unread);
+      }
+      if (mounted) {
+        setState(() {
+          _conversationId = id;
+          _messages = rows.cast<Map<String, dynamic>>();
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() {
+        _loading = false;
+        _error = _fr ? 'Conversation unavailable. Refresh and try again.' : 'المحادثة غير متاحة. حدّث الصفحة وحاول مجدداً.';
+      });
+    }
+  }
+
+  Future<void> _send() async {
+    final text = _message.text.trim();
+    final user = _client.auth.currentUser;
+    final conversationId = _conversationId;
+    if (text.isEmpty || user == null || conversationId == null || _sending) return;
+    setState(() => _sending = true);
+    try {
+      await _client.from('messages').insert({
+        'conversation_id': conversationId,
+        'sender_id': user.id,
+        'body': text,
+      });
+      _message.clear();
+      await _load();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr ? 'Message could not be sent.' : 'تعذّر إرسال الرسالة.'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  String _time(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (date == null) return '';
+    return '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fr = _fr;
+    final userId = _client.auth.currentUser?.id;
+    return Directionality(
+      textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8F6F0),
+        appBar: AppBar(
+          title: Text(widget.title),
+          backgroundColor: const Color(0xFF0E5A41),
+          foregroundColor: Colors.white,
+          actions: [
+            IconButton(onPressed: _load, tooltip: fr ? 'Refresh' : 'تحديث', icon: const Icon(Icons.refresh_rounded)),
+            TextButton(
+              onPressed: () => widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr')),
+              child: Text(fr ? 'العربية' : 'Français', style: const TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                      ? Center(child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            Text(_error!, textAlign: TextAlign.center),
+                            const SizedBox(height: 10),
+                            OutlinedButton(onPressed: _load, child: Text(fr ? 'Retry' : 'إعادة المحاولة')),
+                          ]),
+                        ))
+                      : _messages.isEmpty
+                          ? Center(child: Text(fr ? 'Start the conversation.' : 'ابدأ المحادثة بإرسال رسالة.'))
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(14),
+                              itemCount: _messages.length,
+                              itemBuilder: (context, index) {
+                                final row = _messages[index];
+                                final mine = row['sender_id'] == userId;
+                                return Align(
+                                  alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                                  child: Container(
+                                    constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.82),
+                                    margin: const EdgeInsets.only(bottom: 9),
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      color: mine ? const Color(0xFF0E5A41) : Colors.white,
+                                      borderRadius: BorderRadius.circular(15),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.end,
+                                      children: [
+                                        Text(row['body']?.toString() ?? '', style: TextStyle(color: mine ? Colors.white : Colors.black87, height: 1.4)),
+                                        const SizedBox(height: 4),
+                                        Text(_time(row['created_at']), style: TextStyle(color: mine ? Colors.white70 : Colors.black45, fontSize: 10)),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _message,
+                        minLines: 1,
+                        maxLines: 4,
+                        textInputAction: TextInputAction.newline,
+                        decoration: InputDecoration(
+                          hintText: fr ? 'Write a message...' : 'اكتب رسالة...',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      onPressed: _sending || _conversationId == null ? null : _send,
+                      style: IconButton.styleFrom(backgroundColor: const Color(0xFF0E5A41), foregroundColor: Colors.white),
+                      icon: _sending
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.send_rounded),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
