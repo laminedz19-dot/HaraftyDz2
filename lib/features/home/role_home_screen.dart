@@ -29,7 +29,6 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
   bool get _fr => AppText.isFrench(context);
   bool get _isAdmin => widget.role == 'admin';
 
-  @override
   Future<int> _loadUnreadCount() async {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return 0;
@@ -37,6 +36,7 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
     return rows.length;
   }
 
+  @override
   void initState() {
     super.initState();
     _unreadCountFuture = _loadUnreadCount();
