@@ -40,6 +40,10 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
   DateTime? _trialStartedAt;
   DateTime? _trialEndsAt;
   DateTime? _paidSubscriptionEndsAt;
+  int _totalRequests = 0;
+  int _pendingRequests = 0;
+  int _acceptedRequests = 0;
+  int _completedRequests = 0;
   bool _loading = true;
   bool _saving = false;
   String? _error;
@@ -92,9 +96,16 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
             .gt('ends_at', DateTime.now().toUtc().toIso8601String())
             .order('ends_at', ascending: false)
             .limit(1),
+        _client.from('service_requests')
+            .select('status')
+            .eq('artisan_id', userId),
       ]);
       final profile = results[2] as Map<String, dynamic>?;
       final activeSubscriptions = results[3] as List;
+      final requests = (results[4] as List).cast<Map<String, dynamic>>();
+      final pendingRequests = requests.where((r) => r['status'] == 'pending').length;
+      final acceptedRequests = requests.where((r) => r['status'] == 'accepted').length;
+      final completedRequests = requests.where((r) => r['status'] == 'completed').length;
       final categories = (results[0] as List).cast<Map<String, dynamic>>();
       final wilayas = (results[1] as List).cast<Map<String, dynamic>>();
       List<Map<String, dynamic>> communes = [];
@@ -119,6 +130,10 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         _paidSubscriptionEndsAt = activeSubscriptions.isEmpty
             ? null
             : DateTime.tryParse(activeSubscriptions.first['ends_at']?.toString() ?? '');
+        _totalRequests = requests.length;
+        _pendingRequests = pendingRequests;
+        _acceptedRequests = acceptedRequests;
+        _completedRequests = completedRequests;
         _loading = false;
       });
     } catch (_) {
@@ -274,6 +289,14 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                   if (_error != null) _FeedbackBox(message: _error!, isError: true),
                   if (_notice != null) _FeedbackBox(message: _notice!, isError: false),
                   _TrialStatusCard(startedAt: _trialStartedAt, endsAt: _trialEndsAt, paidEndsAt: _paidSubscriptionEndsAt, french: fr),
+                  const SizedBox(height: 14),
+                  _ArtisanRequestStats(
+                    total: _totalRequests,
+                    pending: _pendingRequests,
+                    accepted: _acceptedRequests,
+                    completed: _completedRequests,
+                    french: fr,
+                  ),
                   const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
@@ -482,4 +505,74 @@ class _FeedbackBox extends StatelessWidget {
     ),
     child: Text(message, textAlign: TextAlign.center, style: TextStyle(color: isError ? const Color(0xFF9D2820) : const Color(0xFF0E5A41))),
   );
+}
+
+class _ArtisanRequestStats extends StatelessWidget {
+  const _ArtisanRequestStats({
+    required this.total,
+    required this.pending,
+    required this.accepted,
+    required this.completed,
+    required this.french,
+  });
+
+  final int total;
+  final int pending;
+  final int accepted;
+  final int completed;
+  final bool french;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      (french ? 'Total' : 'المجموع', total, Icons.assignment_outlined),
+      (french ? 'En attente' : 'قيد الانتظار', pending, Icons.hourglass_top_rounded),
+      (french ? 'Acceptées' : 'مقبولة', accepted, Icons.check_circle_outline),
+      (french ? 'Terminées' : 'مكتملة', completed, Icons.task_alt_rounded),
+    ];
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.black.withValues(alpha: 0.07)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              french ? 'Activity overview' : 'ملخص نشاطك',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: items.map((item) => Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Column(
+                    children: [
+                      Icon(item.$3, color: const Color(0xFF0E5A41), size: 20),
+                      const SizedBox(height: 5),
+                      Text(
+                        item.$2.toString(),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 19),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        item.$1,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 10, color: Colors.black54),
+                      ),
+                    ],
+                  ),
+                ),
+              )).toList(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
