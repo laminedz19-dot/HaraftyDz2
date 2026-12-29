@@ -127,10 +127,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
     return Directionality(
       textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F6F0),
+        backgroundColor: const Color(0xFFF4F6FA),
         appBar: AppBar(
           title: Text(widget.title),
-          backgroundColor: const Color(0xFF0E5A41),
+          backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
           actions: [
             IconButton(onPressed: _load, tooltip: fr ? 'Refresh' : 'تحديث', icon: const Icon(Icons.refresh_rounded)),
@@ -170,7 +170,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                                     margin: const EdgeInsets.only(bottom: 9),
                                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                     decoration: BoxDecoration(
-                                      color: mine ? const Color(0xFF0E5A41) : Colors.white,
+                                      color: mine ? const Color(0xFF193A63) : Colors.white,
                                       borderRadius: BorderRadius.circular(15),
                                     ),
                                     child: Column(
@@ -187,7 +187,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                                               Icon(
                                                 row['read_at'] == null ? Icons.done_rounded : Icons.done_all_rounded,
                                                 size: 14,
-                                                color: row['read_at'] == null ? Colors.white70 : const Color(0xFF8CE6B2),
+                                                color: row['read_at'] == null ? Colors.white70 : const Color(0xFFB8C9DE),
                                               ),
                                             ],
                                           ],
@@ -221,7 +221,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     const SizedBox(width: 8),
                     IconButton.filled(
                       onPressed: _sending || _conversationId == null ? null : _send,
-                      style: IconButton.styleFrom(backgroundColor: const Color(0xFF0E5A41), foregroundColor: Colors.white),
+                      style: IconButton.styleFrom(backgroundColor: const Color(0xFF193A63), foregroundColor: Colors.white),
                       icon: _sending
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                           : const Icon(Icons.send_rounded),
