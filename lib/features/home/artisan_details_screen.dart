@@ -34,6 +34,7 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
   final _client = Supabase.instance.client;
   late Future<List<dynamic>> _servicesFuture;
   late Future<List<dynamic>> _portfolioFuture;
+  late Future<List<dynamic>> _reviewsFuture;
   bool _sending = false;
   bool get _fr => AppText.isFrench(context);
 
@@ -42,6 +43,7 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
     super.initState();
     _servicesFuture = _loadServices();
     _portfolioFuture = _loadPortfolio();
+    _reviewsFuture = _loadReviews();
   }
 
   Future<List<dynamic>> _loadServices() async => await _client
@@ -58,6 +60,13 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
       .eq('media_type', 'image')
       .order('sort_order')
       .order('created_at', ascending: false);
+
+  Future<List<dynamic>> _loadReviews() async => await _client
+      .from('reviews')
+      .select('rating,body,created_at')
+      .eq('artisan_id', widget.artisanId)
+      .order('created_at', ascending: false)
+      .limit(30);
 
   String _price(Map<String, dynamic> service) {
     final low = service['price_min']?.toString();
@@ -286,6 +295,49 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                       ),
                     ),
                     const SizedBox(height: 18),
+                  ],
+                );
+              },
+            ),
+            FutureBuilder<List<dynamic>>(
+              future: _reviewsFuture,
+              builder: (context, snapshot) {
+                if (!snapshot.hasData || snapshot.data!.isEmpty) return const SizedBox.shrink();
+                final reviews = snapshot.data!;
+                final average = reviews.fold<double>(0, (sum, item) => sum + ((item['rating'] as num?)?.toDouble() ?? 0)) / reviews.length;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Expanded(child: Text(fr ? 'Customer reviews' : 'آراء الزبائن', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
+                      const Icon(Icons.star_rounded, color: Color(0xFFE0A52B)),
+                      Text('${average.toStringAsFixed(1)} / 5 · ${reviews.length}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    ]),
+                    const SizedBox(height: 9),
+                    ...reviews.map((review) {
+                      final rating = (review['rating'] as num?)?.toInt() ?? 0;
+                      final comment = review['body']?.toString().trim() ?? '';
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: Padding(
+                          padding: const EdgeInsets.all(13),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Row(children: [
+                              ...List.generate(5, (index) => Icon(
+                                index < rating ? Icons.star_rounded : Icons.star_outline_rounded,
+                                size: 17,
+                                color: const Color(0xFFE0A52B),
+                              )),
+                            ]),
+                            if (comment.isNotEmpty) ...[
+                              const SizedBox(height: 7),
+                              Text(comment, style: const TextStyle(height: 1.45)),
+                            ],
+                          ]),
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 12),
                   ],
                 );
               },
