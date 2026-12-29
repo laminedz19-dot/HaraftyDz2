@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -22,13 +24,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   bool _hasMore = true;
   bool _loadingMore = false;
   RealtimeChannel? _notificationChannel;
+  StreamSubscription<AuthState>? _authSubscription;
+  String? _sessionUserId;
   bool get _fr => AppText.isFrench(context);
 
   @override
   void initState() {
     super.initState();
+    _sessionUserId = _client.auth.currentUser?.id;
     _future = _load();
     _subscribeToNotifications();
+    _authSubscription = _client.auth.onAuthStateChange.listen((state) {
+      final nextUserId = state.session?.user.id;
+      if (nextUserId == _sessionUserId) return;
+      _sessionUserId = nextUserId;
+      _handleSessionChanged(nextUserId);
+    });
   }
 
   @override
@@ -37,14 +48,29 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (channel != null) {
       _client.removeChannel(channel);
     }
+    _authSubscription?.cancel();
     super.dispose();
+  }
+
+  Future<void> _handleSessionChanged(String? userId) async {
+    final oldChannel = _notificationChannel;
+    _notificationChannel = null;
+    if (oldChannel != null) await _client.removeChannel(oldChannel);
+    if (!mounted || _client.auth.currentUser?.id != userId) return;
+    setState(() {
+      _hasMore = userId != null;
+      _loadingMore = false;
+      _future = _loadForUser(userId);
+    });
+    if (userId != null) _subscribeToNotifications();
   }
 
   Future<void> _subscribeToNotifications() async {
     final user = _client.auth.currentUser;
     if (user == null || !mounted) return;
+    final userId = user.id;
     _notificationChannel = _client
-        .channel('notifications-${user.id}')
+        .channel('notifications-$userId')
         .onPostgresChanges(
           event: PostgresChangeEvent.insert,
           schema: 'public',
@@ -54,8 +80,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             column: 'user_id',
             value: user.id,
           ),
-          callback: (payload) =>
-              _handleNotificationChange(payload, inserted: true),
+          callback: (payload) {
+            if (_client.auth.currentUser?.id == userId) {
+              _handleNotificationChange(payload, inserted: true);
+            }
+          },
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.update,
@@ -66,8 +95,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             column: 'user_id',
             value: user.id,
           ),
-          callback: (payload) =>
-              _handleNotificationChange(payload, inserted: false),
+          callback: (payload) {
+            if (_client.auth.currentUser?.id == userId) {
+              _handleNotificationChange(payload, inserted: false);
+            }
+          },
         )
         .subscribe();
   }
@@ -77,7 +109,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     required bool inserted,
   }) async {
     final userId = _client.auth.currentUser?.id;
-    if (!mounted || userId == null) return;
+    if (!mounted || userId == null || userId != _sessionUserId) return;
     final row = Map<String, dynamic>.from(payload.newRecord);
     final notificationId = row['id']?.toString();
     if (notificationId == null || notificationId.isEmpty) return;
@@ -102,7 +134,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             .order('created_at', ascending: false)
             .order('id', ascending: false)
             .range(0, visibleCount - 1);
-        if (!mounted) return;
+        if (!mounted || _client.auth.currentUser?.id != userId) return;
         _hasMore = refreshedRows.length == visibleCount;
         setState(() => _future = Future.value(refreshedRows));
       } else if (index != -1) {
@@ -115,19 +147,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  Future<List<dynamic>> _load() async {
-    final user = _client.auth.currentUser;
-    if (user == null) {
+  Future<List<dynamic>> _load() =>
+      _loadForUser(_client.auth.currentUser?.id);
+
+  Future<List<dynamic>> _loadForUser(String? userId) async {
+    if (userId == null) {
       _hasMore = false;
       return [];
     }
     final rows = await _client
         .from('notifications')
         .select('id,title,body,kind,data,read_at,created_at')
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
         .order('created_at', ascending: false)
         .order('id', ascending: false)
         .range(0, _pageSize - 1);
+    if (_client.auth.currentUser?.id != userId) return [];
     _hasMore = rows.length == _pageSize;
     return rows;
   }
@@ -137,16 +172,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     setState(() => _loadingMore = true);
     try {
       final user = _client.auth.currentUser;
-      if (user == null) return;
+      if (user == null || user.id != _sessionUserId) return;
+      final userId = user.id;
       final currentRows = await _future;
+      if (!mounted || _client.auth.currentUser?.id != userId) return;
       final nextRows = await _client
           .from('notifications')
           .select('id,title,body,kind,data,read_at,created_at')
-          .eq('user_id', user.id)
+          .eq('user_id', userId)
           .order('created_at', ascending: false)
           .order('id', ascending: false)
           .range(currentRows.length, currentRows.length + _pageSize - 1);
-      if (!mounted) return;
+      if (!mounted || _client.auth.currentUser?.id != userId) return;
       final existingIds = currentRows.map((row) => row['id'].toString()).toSet();
       final uniqueNextRows = nextRows
           .where((row) => !existingIds.contains(row['id'].toString()))
@@ -175,7 +212,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .update({'read_at': readAt})
           .eq('id', row['id'])
           .eq('user_id', user.id);
-      if (!mounted) return;
+      if (!mounted || _client.auth.currentUser?.id != user.id) return;
       final rows = await _future;
       final index = rows.indexWhere(
         (item) => item['id'].toString() == row['id'].toString(),
@@ -195,8 +232,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _openNotification(Map<String, dynamic> row) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null || userId != _sessionUserId) return;
     await _markRead(row);
-    if (!mounted) return;
+    if (!mounted || _client.auth.currentUser?.id != userId) return;
 
     final kind = row['kind']?.toString();
     if (kind == 'new_service_request') {
@@ -265,7 +304,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Future<void> _markAllRead() async {
     final user = _client.auth.currentUser;
-    if (user == null) return;
+    if (user == null || user.id != _sessionUserId) return;
     try {
       final readAt = DateTime.now().toUtc().toIso8601String();
       await _client
@@ -273,7 +312,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .update({'read_at': readAt})
           .eq('user_id', user.id)
           .isFilter('read_at', null);
-      if (!mounted) return;
+      if (!mounted || _client.auth.currentUser?.id != user.id) return;
       final rows = await _future;
       final updatedRows = rows
           .map((row) => {...row, if (row['read_at'] == null) 'read_at': readAt})
