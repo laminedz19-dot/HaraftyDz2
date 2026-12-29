@@ -96,16 +96,17 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
             .gt('ends_at', DateTime.now().toUtc().toIso8601String())
             .order('ends_at', ascending: false)
             .limit(1),
-        _client.from('service_requests')
-            .select('status')
-            .eq('artisan_id', userId),
+        _client.from('service_requests').count(CountOption.exact).eq('artisan_id', userId),
+        _client.from('service_requests').count(CountOption.exact).eq('artisan_id', userId).eq('status', 'pending'),
+        _client.from('service_requests').count(CountOption.exact).eq('artisan_id', userId).eq('status', 'accepted'),
+        _client.from('service_requests').count(CountOption.exact).eq('artisan_id', userId).eq('status', 'completed'),
       ]);
       final profile = results[2] as Map<String, dynamic>?;
       final activeSubscriptions = results[3] as List;
-      final requests = (results[4] as List).cast<Map<String, dynamic>>();
-      final pendingRequests = requests.where((r) => r['status'] == 'pending').length;
-      final acceptedRequests = requests.where((r) => r['status'] == 'accepted').length;
-      final completedRequests = requests.where((r) => r['status'] == 'completed').length;
+      final totalRequests = results[4] as int;
+      final pendingRequests = results[5] as int;
+      final acceptedRequests = results[6] as int;
+      final completedRequests = results[7] as int;
       final categories = (results[0] as List).cast<Map<String, dynamic>>();
       final wilayas = (results[1] as List).cast<Map<String, dynamic>>();
       List<Map<String, dynamic>> communes = [];
@@ -130,7 +131,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         _paidSubscriptionEndsAt = activeSubscriptions.isEmpty
             ? null
             : DateTime.tryParse(activeSubscriptions.first['ends_at']?.toString() ?? '');
-        _totalRequests = requests.length;
+        _totalRequests = totalRequests;
         _pendingRequests = pendingRequests;
         _acceptedRequests = acceptedRequests;
         _completedRequests = completedRequests;
