@@ -38,3 +38,14 @@ DateTime subscriptionStartAfterCurrent(
   final utcEnd = latestActiveEnd.toUtc();
   return utcEnd.isAfter(utcNow) ? utcEnd : utcNow;
 }
+
+/// Returns the number of calendar-style 24-hour periods remaining, rounded up.
+/// Returns zero when the trial has ended or has no end timestamp.
+int trialRemainingDays(DateTime? endsAt, DateTime now) {
+  if (endsAt == null) return 0;
+  final remaining = endsAt.toUtc().difference(now.toUtc());
+  if (remaining <= Duration.zero) return 0;
+  const day = Duration(days: 1);
+  return (remaining.inMicroseconds + day.inMicroseconds - 1) ~/
+      day.inMicroseconds;
+}
