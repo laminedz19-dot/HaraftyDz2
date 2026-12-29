@@ -80,7 +80,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
   Future<List<dynamic>> _loadReferences() async {
     final results = await Future.wait([
       _client.from('categories').select('id,name_ar,name_fr').eq('is_active', true).order('name_ar'),
-      _client.from('wilayas').select('id,code,name_ar,name_fr').eq('is_active', true).order('code'),
+      _client.from('wilayas').select('id,code,name_ar,name_fr').eq('is_active', true).order('code', ascending: false),
     ]);
     return results;
   }
@@ -133,7 +133,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
     });
     if (nextWilaya != null && (clearWilaya == false) && (wilayaId != null)) {
       try {
-        final rows = await _client.from('communes').select('id,name_ar,name_fr').eq('wilaya_id', nextWilaya).eq('is_active', true).order('name_ar');
+        final rows = await _client.from('communes').select('id,name_ar,name_fr').eq('wilaya_id', nextWilaya).eq('is_active', true).order('name_ar', ascending: false);
         if (mounted && _wilayaId == nextWilaya) setState(() => _communes = rows.cast<Map<String, dynamic>>());
       } catch (_) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppText.get(context, 'تعذّر تحميل البلديات.', 'Impossible de charger les communes.'))));
