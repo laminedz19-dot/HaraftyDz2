@@ -38,7 +38,7 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
         .eq('user_id', user.id)
         .isFilter('read_at', null)
         .count(CountOption.exact);
-    return response.count ?? 0;
+    return response.count;
   }
 
   @override
