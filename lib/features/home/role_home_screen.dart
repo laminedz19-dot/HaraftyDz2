@@ -25,6 +25,7 @@ class RoleHomeScreen extends StatefulWidget {
 class _RoleHomeScreenState extends State<RoleHomeScreen> {
   late Future<Map<String, int>> _overview;
   late Future<int> _unreadCountFuture;
+  RealtimeChannel? _notificationChannel;
 
   bool get _fr => AppText.isFrench(context);
   bool get _isAdmin => widget.role == 'admin';
@@ -41,11 +42,63 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
     return response.count;
   }
 
+  Future<void> _subscribeToUnreadNotifications() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null || !mounted) return;
+    final client = Supabase.instance.client;
+    _notificationChannel = client
+        .channel('home-notifications-${user.id}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'notifications',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'user_id',
+            value: user.id,
+          ),
+          callback: (_) => _refreshUnreadCount(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'notifications',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'user_id',
+            value: user.id,
+          ),
+          callback: (_) => _refreshUnreadCount(),
+        )
+        .subscribe();
+  }
+
+  Future<void> _refreshUnreadCount() async {
+    try {
+      final count = await _loadUnreadCount();
+      if (mounted) {
+        setState(() => _unreadCountFuture = Future.value(count));
+      }
+    } catch (_) {
+      // Preserve the last known count when a transient refresh fails.
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _unreadCountFuture = _loadUnreadCount();
     _overview = _loadOverview();
+    _subscribeToUnreadNotifications();
+  }
+
+  @override
+  void dispose() {
+    final channel = _notificationChannel;
+    if (channel != null) {
+      Supabase.instance.client.removeChannel(channel);
+    }
+    super.dispose();
   }
 
   Future<Map<String, int>> _loadOverview() async {
