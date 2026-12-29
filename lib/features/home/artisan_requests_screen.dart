@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
+import 'conversation_screen.dart';
 
 class ArtisanRequestsScreen extends StatefulWidget {
   const ArtisanRequestsScreen({super.key, required this.onLocaleChanged});
@@ -155,6 +156,21 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
                                     if (dateText.isNotEmpty) Text(dateText, style: const TextStyle(color: Colors.black54, fontSize: 12)),
                                     const SizedBox(height: 10),
                                     Text(request['description'].toString(), style: const TextStyle(height: 1.5)),
+                                    const SizedBox(height: 10),
+                                    Align(
+                                      alignment: AlignmentDirectional.centerStart,
+                                      child: OutlinedButton.icon(
+                                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                                          builder: (_) => ConversationScreen(
+                                            requestId: request['id'].toString(),
+                                            title: fr ? 'Chat with customer' : 'محادثة مع الزبون',
+                                            onLocaleChanged: widget.onLocaleChanged,
+                                          ),
+                                        )),
+                                        icon: const Icon(Icons.chat_bubble_outline_rounded),
+                                        label: Text(fr ? 'Open conversation' : 'فتح المحادثة'),
+                                      ),
+                                    ),
                                     if (status == 'pending') ...[
                                       const SizedBox(height: 14),
                                       Row(children: [
