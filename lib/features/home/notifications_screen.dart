@@ -50,6 +50,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
+  Future<void> _markAllRead() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    try {
+      await _client
+          .from('notifications')
+          .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+          .eq('user_id', user.id)
+          .isFilter('read_at', null);
+      if (mounted) setState(() => _future = _load());
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr ? 'Could not mark notifications as read.' : 'تعذّر تحديد الإشعارات كمقروءة.'),
+        ));
+      }
+    }
+  }
+
   String _date(dynamic value) {
     final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
     if (date == null) return '';
@@ -68,6 +87,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           backgroundColor: const Color(0xFF0E5A41),
           foregroundColor: Colors.white,
           actions: [
+            IconButton(
+              tooltip: fr ? 'Mark all as read' : 'تحديد الكل كمقروء',
+              onPressed: _markAllRead,
+              icon: const Icon(Icons.done_all_rounded),
+            ),
             IconButton(
               tooltip: fr ? 'Refresh' : 'تحديث',
               onPressed: () => setState(() => _future = _load()),
