@@ -1,0 +1,221 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/app_text.dart';
+
+class ArtisanPortfolioScreen extends StatefulWidget {
+  const ArtisanPortfolioScreen({super.key, required this.onLocaleChanged});
+
+  final ValueChanged<Locale> onLocaleChanged;
+
+  @override
+  State<ArtisanPortfolioScreen> createState() => _ArtisanPortfolioScreenState();
+}
+
+class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
+  final _client = Supabase.instance.client;
+  final _picker = ImagePicker();
+  late Future<List<dynamic>> _itemsFuture;
+  bool _uploading = false;
+  bool get _fr => AppText.isFrench(context);
+
+  @override
+  void initState() {
+    super.initState();
+    _itemsFuture = _load();
+  }
+
+  Future<List<dynamic>> _load() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return [];
+    return await _client
+        .from('artisan_portfolio_items')
+        .select('id,storage_path,caption,created_at')
+        .eq('artisan_id', user.id)
+        .order('sort_order')
+        .order('created_at', ascending: false);
+  }
+
+  Future<void> _addImage() async {
+    if (_uploading) return;
+    final user = _client.auth.currentUser;
+    if (user == null) return;
+    final picked = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 82,
+      maxWidth: 1800,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _uploading = true);
+    try {
+      final bytes = await picked.readAsBytes();
+      if (bytes.length > 5 * 1024 * 1024) {
+        throw StateError('image_too_large');
+      }
+      final extension = picked.name.split('.').last.toLowerCase();
+      final safeExtension = ['jpg', 'jpeg', 'png', 'webp'].contains(extension)
+          ? extension
+          : 'jpg';
+      final mime = safeExtension == 'png'
+          ? 'image/png'
+          : safeExtension == 'webp'
+              ? 'image/webp'
+              : 'image/jpeg';
+      final path = '${user.id}/portfolio_${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
+      await _client.storage.from('artisan-portfolio').uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(contentType: mime, upsert: false),
+          );
+      await _client.from('artisan_portfolio_items').insert({
+        'artisan_id': user.id,
+        'media_type': 'image',
+        'storage_path': path,
+      });
+      if (mounted) {
+        setState(() => _itemsFuture = _load());
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr ? 'Photo added to your portfolio.' : 'تمت إضافة الصورة إلى معرض أعمالك.'),
+        ));
+      }
+    } catch (error) {
+      if (mounted) {
+        final message = error.toString().contains('image_too_large')
+            ? (_fr ? 'Choose an image smaller than 5 MB.' : 'اختر صورة حجمها أقل من 5 ميغابايت.')
+            : (_fr ? 'Could not upload this image. Please try again.' : 'تعذّر رفع الصورة. حاول مرة أخرى.');
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Future<void> _delete(Map<String, dynamic> item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(_fr ? 'Remove this photo?' : 'حذف هذه الصورة؟'),
+        content: Text(_fr ? 'The photo will be removed from your portfolio.' : 'ستُحذف الصورة من معرض أعمالك.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(_fr ? 'Cancel' : 'إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(_fr ? 'Remove' : 'حذف')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final path = item['storage_path'].toString();
+      await _client.from('artisan_portfolio_items').delete().eq('id', item['id']);
+      await _client.storage.from('artisan-portfolio').remove([path]);
+      if (mounted) setState(() => _itemsFuture = _load());
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr ? 'Could not remove this photo.' : 'تعذّر حذف الصورة.'),
+        ));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fr = _fr;
+    return Directionality(
+      textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8F6F0),
+        appBar: AppBar(
+          title: Text(fr ? 'My portfolio' : 'معرض أعمالي'),
+          backgroundColor: const Color(0xFF0E5A41),
+          foregroundColor: Colors.white,
+          actions: [
+            TextButton(
+              onPressed: () => widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr')),
+              child: Text(fr ? 'العربية' : 'Français', style: const TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _uploading ? null : _addImage,
+          backgroundColor: const Color(0xFF0E5A41),
+          foregroundColor: Colors.white,
+          icon: _uploading
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : const Icon(Icons.add_photo_alternate_outlined),
+          label: Text(_uploading ? (fr ? 'Uploading...' : 'جارٍ الرفع...') : (fr ? 'Add photo' : 'إضافة صورة')),
+        ),
+        body: FutureBuilder<List<dynamic>>(
+          future: _itemsFuture,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Center(child: Text(fr ? 'Could not load your portfolio.' : 'تعذّر تحميل معرض الأعمال.'));
+            }
+            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+            final items = snapshot.data!;
+            if (items.isEmpty) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.photo_library_outlined, size: 62, color: Color(0xFF0E5A41)),
+                    const SizedBox(height: 14),
+                    Text(fr ? 'Your portfolio is empty' : 'معرض أعمالك فارغ'),
+                    const SizedBox(height: 7),
+                    Text(
+                      fr ? 'Add photos of completed work to help customers trust your services.' : 'أضف صوراً لأعمالك المنجزة حتى يتعرّف الزبائن على جودة خدماتك.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.black54, height: 1.5),
+                    ),
+                  ]),
+                ),
+              );
+            }
+            return RefreshIndicator(
+              onRefresh: () async => setState(() => _itemsFuture = _load()),
+              child: GridView.builder(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 100),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 0.86,
+                ),
+                itemCount: items.length,
+                itemBuilder: (context, index) {
+                  final item = items[index] as Map<String, dynamic>;
+                  final url = _client.storage.from('artisan-portfolio').getPublicUrl(item['storage_path'].toString());
+                  return ClipRRect(
+                    borderRadius: BorderRadius.circular(15),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.network(
+                          url,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const ColoredBox(
+                            color: Color(0xFFE5F1EA),
+                            child: Icon(Icons.broken_image_outlined, color: Color(0xFF0E5A41), size: 38),
+                          ),
+                        ),
+                        Positioned(
+                          top: 5,
+                          end: 5,
+                          child: IconButton.filledTonal(
+                            tooltip: fr ? 'Remove photo' : 'حذف الصورة',
+                            onPressed: () => _delete(item),
+                            icon: const Icon(Icons.delete_outline_rounded),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
