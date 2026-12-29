@@ -441,17 +441,22 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                           const SizedBox(height: 10),
                           Text(_price(service), style: const TextStyle(color: Color(0xFF193A63), fontWeight: FontWeight.w700)),
                           const SizedBox(height: 12),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.icon(
-                              onPressed: _sending ? null : (widget.isGuest ? widget.onRequireSignIn : () => _requestService(service)),
-                              icon: Icon(widget.isGuest ? Icons.lock_outline_rounded : Icons.send_rounded),
-                              label: Text(widget.isGuest
-                                  ? (fr ? 'Sign in to request this service' : 'سجّل الدخول لطلب هذه الخدمة')
-                                  : (fr ? 'Request this service' : 'اطلب هذه الخدمة')),
-                              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF193A63)),
+                          if (!widget.isGuest || _normalizedPhone != null)
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: _sending
+                                    ? null
+                                    : widget.isGuest
+                                        ? () => _contactArtisan(whatsapp: true)
+                                        : () => _requestService(service),
+                                icon: Icon(widget.isGuest ? Icons.chat_outlined : Icons.send_rounded),
+                                label: Text(widget.isGuest
+                                    ? (fr ? 'Request via WhatsApp' : 'اطلبها عبر واتساب')
+                                    : (fr ? 'Request this service' : 'اطلب هذه الخدمة')),
+                                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF193A63)),
+                              ),
                             ),
-                          ),
                         ]),
                       ),
                     );
