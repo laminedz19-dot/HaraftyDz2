@@ -208,10 +208,10 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
     return Directionality(
       textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F6F0),
+        backgroundColor: const Color(0xFFF4F6FA),
         appBar: AppBar(
           title: Text(fr ? 'Mon profil professionnel' : 'ملفي المهني'),
-          backgroundColor: const Color(0xFF0E5A41),
+          backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
           actions: [
             FutureBuilder<int>(
@@ -275,11 +275,11 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [Color(0xFF06291D), Color(0xFF0E5A41)]),
+                      gradient: const LinearGradient(colors: [Color(0xFF102744), Color(0xFF193A63)]),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Icon(Icons.handyman_outlined, color: Color(0xFFE7B64C), size: 38),
+                      const Icon(Icons.handyman_outlined, color: Color(0xFFD9A441), size: 38),
                       const SizedBox(height: 12),
                       Text(fr ? 'Bienvenue, ${widget.displayName}' : 'مرحباً، ${widget.displayName}', style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 6),
@@ -352,7 +352,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _available,
-                    activeColor: const Color(0xFF0E5A41),
+                    activeColor: const Color(0xFF193A63),
                     title: Text(fr ? 'Disponible pour de nouvelles demandes' : 'متاح لاستقبال طلبات جديدة'),
                     onChanged: (value) => setState(() => _available = value),
                   ),
@@ -387,7 +387,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                       onPressed: _saving ? null : _save,
                       icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.save_outlined),
                       label: Text(fr ? 'Enregistrer le profil' : 'حفظ الملف المهني'),
-                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF193A63)),
                     ),
                   ),
                 ],
@@ -445,11 +445,11 @@ class _TrialStatusCard extends StatelessWidget {
                 ? 'Activez un abonnement pour retrouver votre visibilité auprès des clients.'
                 : 'فعّل اشتراكاً مدفوعاً لاستعادة ظهورك أمام الزبائن.');
     final color = paidActive
-        ? const Color(0xFF0E5A41)
+        ? const Color(0xFF193A63)
         : !started
-            ? const Color(0xFF0E5A41)
+            ? const Color(0xFF193A63)
             : active
-            ? const Color(0xFF0E5A41)
+            ? const Color(0xFF193A63)
             : const Color(0xFF9D4B16);
 
     return Container(
@@ -501,10 +501,10 @@ class _FeedbackBox extends StatelessWidget {
     margin: const EdgeInsets.only(bottom: 12),
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: isError ? const Color(0xFFFFE8E5) : const Color(0xFFDDF1E7),
+      color: isError ? const Color(0xFFFFE8E5) : const Color(0xFFEAF1F8),
       borderRadius: BorderRadius.circular(12),
     ),
-    child: Text(message, textAlign: TextAlign.center, style: TextStyle(color: isError ? const Color(0xFF9D2820) : const Color(0xFF0E5A41))),
+    child: Text(message, textAlign: TextAlign.center, style: TextStyle(color: isError ? const Color(0xFF9D2820) : const Color(0xFF193A63))),
   );
 }
 
@@ -554,7 +554,7 @@ class _ArtisanRequestStats extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: Column(
                     children: [
-                      Icon(item.$3, color: const Color(0xFF0E5A41), size: 20),
+                      Icon(item.$3, color: const Color(0xFF193A63), size: 20),
                       const SizedBox(height: 5),
                       Text(
                         item.$2.toString(),
