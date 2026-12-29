@@ -281,10 +281,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
           .select('id,sender_id,body,created_at,read_at')
           .eq('conversation_id', id)
           .order('created_at');
-      if (!_isSameSignedInUser(currentUser.id)) {
-        await _clearForChangedSession();
-        return;
-      }
+      if (!_isSameSignedInUser(currentUser.id)) return;
       final userId = currentUser.id;
       final unread = rows
           .where((row) => row['sender_id'] != userId && row['read_at'] == null)
