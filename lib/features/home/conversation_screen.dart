@@ -102,7 +102,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
     if (!mounted || _client.auth.currentUser == null) return;
     _subscribedConversationId = conversationId;
 
-    _messageChannel = _client
+    final subscribed = Completer<void>();
+    final channel = _client
         .channel('conversation-$conversationId')
         .onPostgresChanges(
           event: PostgresChangeEvent.insert,
@@ -125,8 +126,32 @@ class _ConversationScreenState extends State<ConversationScreen> {
             value: conversationId,
           ),
           callback: (payload) => _handleRealtimeMessage(payload, inserted: false),
-        )
-        .subscribe();
+        );
+    _messageChannel = channel.subscribe((status, error) {
+      if (status == RealtimeSubscribeStatus.subscribed) {
+        if (!subscribed.isCompleted) subscribed.complete();
+      } else if (status == RealtimeSubscribeStatus.channelError ||
+          status == RealtimeSubscribeStatus.timedOut ||
+          status == RealtimeSubscribeStatus.closed) {
+        if (!subscribed.isCompleted) {
+          subscribed.completeError(
+            StateError('Realtime subscription failed: $status $error'),
+          );
+        }
+      }
+    });
+
+    try {
+      await subscribed.future.timeout(const Duration(seconds: 12));
+    } catch (_) {
+      if (identical(_messageChannel, _messageChannel)) {
+        final failedChannel = _messageChannel;
+        _messageChannel = null;
+        _subscribedConversationId = null;
+        if (failedChannel != null) await _client.removeChannel(failedChannel);
+      }
+      rethrow;
+    }
   }
 
   void _handleRealtimeMessage(
