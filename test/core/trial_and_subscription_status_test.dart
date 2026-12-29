@@ -41,8 +41,8 @@ void main() {
     });
 
     test('calculates using absolute instants across time zones', () {
-      final localNow = DateTime(2026, 12, 29, 11);
-      final utcEnd = DateTime.utc(2026, 12, 30, 10, 30);
+      final localNow = DateTime.utc(2026, 12, 29, 10).toLocal();
+      final utcEnd = DateTime.utc(2026, 12, 30, 9);
       expect(trialRemainingDays(utcEnd, localNow), 1);
     });
   });
