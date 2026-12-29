@@ -78,7 +78,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
   Future<List<dynamic>> _loadArtisans() async {
     var query = _client
         .from('artisan_profiles')
-        .select('user_id,bio,experience_years,is_available,verified_at,profiles!inner(display_name,phone),categories(name_ar,name_fr),wilayas(name_ar,name_fr),communes(name_ar,name_fr),artisan_services(title,description,price_min,price_max,is_active)')
+        .select('user_id,bio,experience_years,is_available,verified_at,profiles!inner(display_name,phone),categories(name_ar,name_fr),wilayas(name_ar,name_fr),communes(name_ar,name_fr),artisan_services(title,description,price_min,price_max,is_active),reviews(rating)')
         .eq('is_available', true);
     if (_wilayaId != null) query = query.eq('wilaya_id', _wilayaId!);
     if (_communeId != null) query = query.eq('commune_id', _communeId!);
@@ -371,6 +371,12 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                           final commune = row['communes'] as Map<String, dynamic>?;
                           final location = [_name(commune, fr), _name(wilaya, fr)].where((part) => part.isNotEmpty).join('، ');
                           final experience = row['experience_years'];
+                          final reviews = (row['reviews'] as List<dynamic>? ?? [])
+                              .whereType<Map<String, dynamic>>()
+                              .toList();
+                          final averageRating = reviews.isEmpty
+                              ? null
+                              : reviews.fold<double>(0, (sum, review) => sum + ((review['rating'] as num?)?.toDouble() ?? 0)) / reviews.length;
                           return Card(
                             color: Colors.white,
                             margin: const EdgeInsets.only(bottom: 12),
@@ -394,6 +400,17 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                                             Text(profile['display_name']?.toString() ?? (fr ? 'Artisan' : 'حرفي'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                                             const SizedBox(height: 3),
                                             Text(_name(category, fr), style: const TextStyle(color: Color(0xFF0E5A41), fontWeight: FontWeight.w600)),
+                                            if (averageRating != null) ...[
+                                              const SizedBox(height: 4),
+                                              Row(children: [
+                                                const Icon(Icons.star_rounded, color: Color(0xFFE0A52B), size: 16),
+                                                const SizedBox(width: 3),
+                                                Text(
+                                                  '${averageRating.toStringAsFixed(1)} · ${reviews.length} ${fr ? 'reviews' : 'تقييم'}',
+                                                  style: const TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w600),
+                                                ),
+                                              ]),
+                                            ],
                                           ],
                                         ),
                                       ),
