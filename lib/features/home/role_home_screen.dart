@@ -58,6 +58,11 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
       db.from('service_requests').select('id'),
       db.from('service_requests').select('id').eq('status', 'completed'),
       db.from('reviews').select('id'),
+      db.from('artisan_subscriptions')
+          .select('id')
+          .eq('status', 'approved')
+          .lte('starts_at', DateTime.now().toUtc().toIso8601String())
+          .gt('ends_at', DateTime.now().toUtc().toIso8601String()),
     ]);
     return {
       'users': (results[0] as List).length,
@@ -71,6 +76,7 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
       'serviceRequests': (results[8] as List).length,
       'completedRequests': (results[9] as List).length,
       'reviews': (results[10] as List).length,
+      'activePaidSubscriptions': (results[11] as List).length,
     };
   }
 
@@ -234,6 +240,7 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
                         _StatCard(icon: Icons.assignment_outlined, label: fr ? 'Service requests' : 'طلبات الخدمات', value: data['serviceRequests']!),
                         _StatCard(icon: Icons.task_alt_rounded, label: fr ? 'Completed services' : 'خدمات مكتملة', value: data['completedRequests']!),
                         _StatCard(icon: Icons.star_outline_rounded, label: fr ? 'Customer reviews' : 'تقييمات الزبائن', value: data['reviews']!),
+                        _StatCard(icon: Icons.workspace_premium_outlined, label: fr ? 'Active paid subscriptions' : 'اشتراكات مدفوعة نشطة', value: data['activePaidSubscriptions']!),
                       ],
                     );
                   },
