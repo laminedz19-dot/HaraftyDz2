@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_text.dart';
 import 'conversation_screen.dart';
 import 'service_quotes_panel.dart';
+import 'service_bookings_panel.dart';
 
 class CustomerRequestsScreen extends StatefulWidget {
   const CustomerRequestsScreen({super.key, required this.onLocaleChanged});
@@ -325,6 +326,12 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
                           requestId: row['id'].toString(),
                           isArtisan: false,
                           requestPending: status == 'pending',
+                        ),
+                        ServiceBookingsPanel(
+                          requestId: row['id'].toString(),
+                          isArtisan: false,
+                          requestStatus: status,
+                          artisanId: row['artisan_id']?.toString(),
                         ),
                         const SizedBox(height: 10),
                         Wrap(
