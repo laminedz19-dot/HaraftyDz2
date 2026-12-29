@@ -33,7 +33,6 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
 
   SupabaseClient get _client => Supabase.instance.client;
 
-  @override
   Future<int> _loadUnreadCount() async {
     final user = _client.auth.currentUser;
     if (user == null) return 0;
@@ -41,6 +40,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
     return rows.length;
   }
 
+  @override
   void initState() {
     super.initState();
     _unreadCountFuture = _loadUnreadCount();
