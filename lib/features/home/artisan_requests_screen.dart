@@ -40,12 +40,32 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
   }
 
   Future<void> _changeStatus(Map<String, dynamic> request, String status) async {
+    final current = request['status']?.toString() ?? '';
+    final allowed = (current == 'pending' && (status == 'accepted' || status == 'rejected')) ||
+        (current == 'accepted' && status == 'completed');
+    if (!allowed) return;
+
     setState(() => _updating = true);
     try {
-      await _client.from('service_requests').update({'status': status}).eq('id', request['id']);
+      final updated = await _client
+          .from('service_requests')
+          .update({'status': status})
+          .eq('id', request['id'])
+          .eq('status', current)
+          .select('id');
+      if (updated.isEmpty) {
+        throw StateError('Request status changed before this update.');
+      }
       await _load();
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_fr ? 'Mise à jour impossible.' : 'تعذّر تحديث حالة الطلب.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr
+              ? 'Mise à jour impossible. Actualisez la liste et réessayez.'
+              : 'تعذّر تحديث الطلب؛ حدّث القائمة وحاول مجدداً.'),
+        ));
+        await _load();
+      }
     } finally {
       if (mounted) setState(() => _updating = false);
     }
