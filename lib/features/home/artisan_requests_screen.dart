@@ -212,6 +212,24 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
                                     if (dateText.isNotEmpty) Text(dateText, style: const TextStyle(color: Colors.black54, fontSize: 12)),
                                     const SizedBox(height: 10),
                                     Text(request['description'].toString(), style: const TextStyle(height: 1.5)),
+                                    if (request['proposed_at'] != null)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: Text(
+                                          () {
+                                            final appointment = DateTime.tryParse(request['proposed_at'].toString())?.toLocal();
+                                            if (appointment == null) return '';
+                                            final day = appointment.day.toString().padLeft(2, '0');
+                                            final month = appointment.month.toString().padLeft(2, '0');
+                                            final hour = appointment.hour.toString().padLeft(2, '0');
+                                            final minute = appointment.minute.toString().padLeft(2, '0');
+                                            return fr
+                                                ? 'Suggested appointment: $day/$month/${appointment.year} · $hour:$minute'
+                                                : 'الموعد المقترح: $day/$month/${appointment.year} · $hour:$minute';
+                                          }(),
+                                          style: const TextStyle(color: Color(0xFF193A63), fontWeight: FontWeight.w600),
+                                        ),
+                                      ),
                                     ServiceQuotesPanel(
                                       requestId: request['id'].toString(),
                                       isArtisan: true,
