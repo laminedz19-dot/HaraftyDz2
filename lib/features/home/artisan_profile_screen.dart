@@ -46,12 +46,26 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
   String? _notice;
 
   bool get _fr => AppText.isFrench(context);
+  late Future<int> _unreadCountFuture;
   String _name(Map<String, dynamic> row) =>
       (row[_fr ? 'name_fr' : 'name_ar'] ?? row['name_ar'] ?? '').toString();
+
+  Future<int> _loadUnreadCount() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return 0;
+    final rows = await Supabase.instance.client
+        .from('notifications')
+        .select('id')
+        .eq('user_id', user.id)
+        .isFilter('read_at', null)
+        .limit(100);
+    return rows.length;
+  }
 
   @override
   void initState() {
     super.initState();
+    _unreadCountFuture = _loadUnreadCount();
     _load();
   }
 
@@ -184,12 +198,42 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
           backgroundColor: const Color(0xFF0E5A41),
           foregroundColor: Colors.white,
           actions: [
-            IconButton(
-              tooltip: fr ? 'Notifications' : 'الإشعارات',
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => NotificationsScreen(onLocaleChanged: widget.onLocaleChanged),
-              )),
-              icon: const Icon(Icons.notifications_outlined),
+            FutureBuilder<int>(
+              future: _unreadCountFuture,
+              builder: (context, snapshot) => Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  IconButton(
+                    tooltip: fr ? 'Notifications' : 'الإشعارات',
+                    onPressed: () async {
+                      await Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => NotificationsScreen(onLocaleChanged: widget.onLocaleChanged),
+                      ));
+                      if (mounted) setState(() => _unreadCountFuture = _loadUnreadCount());
+                    },
+                    icon: const Icon(Icons.notifications_outlined),
+                  ),
+                  if ((snapshot.data ?? 0) > 0)
+                    Positioned(
+                      top: 7,
+                      right: 7,
+                      child: Container(
+                        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD64545),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.white, width: 1.2),
+                        ),
+                        child: Text(
+                          (snapshot.data! > 99 ? '99+' : snapshot.data.toString()),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
             IconButton(
               tooltip: fr ? 'Refresh profile and subscription' : 'تحديث الملف والاشتراك',
