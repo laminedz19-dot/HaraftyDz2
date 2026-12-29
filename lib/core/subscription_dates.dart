@@ -24,3 +24,17 @@ DateTime addMonthsClamped(DateTime date, int months) {
     date.microsecond,
   );
 }
+
+/// Starts a new subscription now, or after the latest still-active subscription.
+///
+/// Both values are normalized to UTC so comparisons are independent of device
+/// timezone. An expired or equal end date never delays the new subscription.
+DateTime subscriptionStartAfterCurrent(
+  DateTime now, {
+  DateTime? latestActiveEnd,
+}) {
+  final utcNow = now.toUtc();
+  if (latestActiveEnd == null) return utcNow;
+  final utcEnd = latestActiveEnd.toUtc();
+  return utcEnd.isAfter(utcNow) ? utcEnd : utcNow;
+}
