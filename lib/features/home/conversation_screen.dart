@@ -48,6 +48,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
     if (currentUser == null) {
       if (mounted) {
         setState(() {
+          _conversationId = null;
+          _messages = [];
           _loading = false;
           _error = _fr
               ? 'Sign in to access your conversations.'
@@ -211,37 +213,38 @@ class _ConversationScreenState extends State<ConversationScreen> {
                               },
                             ),
             ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _message,
-                        minLines: 1,
-                        maxLines: 4,
-                        maxLength: 2000,
-                        textInputAction: TextInputAction.newline,
-                        decoration: InputDecoration(
-                          hintText: fr ? 'Write a message...' : 'اكتب رسالة...',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+            if (userId != null)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _message,
+                          minLines: 1,
+                          maxLines: 4,
+                          maxLength: 2000,
+                          textInputAction: TextInputAction.newline,
+                          decoration: InputDecoration(
+                            hintText: fr ? 'Write a message...' : 'اكتب رسالة...',
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.filled(
-                      onPressed: _sending || _conversationId == null ? null : _send,
-                      style: IconButton.styleFrom(backgroundColor: const Color(0xFF193A63), foregroundColor: Colors.white),
-                      icon: _sending
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : const Icon(Icons.send_rounded),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      IconButton.filled(
+                        onPressed: _sending || _conversationId == null ? null : _send,
+                        style: IconButton.styleFrom(backgroundColor: const Color(0xFF193A63), foregroundColor: Colors.white),
+                        icon: _sending
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : const Icon(Icons.send_rounded),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
