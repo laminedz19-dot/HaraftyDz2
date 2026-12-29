@@ -182,7 +182,7 @@ to authenticated
 using (customer_id = (select auth.uid()))
 with check (customer_id = (select auth.uid()));
 
-revoke all privileges on table public.favorites from anon;
+revoke all privileges on table public.favorites from anon, authenticated;
 grant select, insert, delete on table public.favorites to authenticated;
 
 -- Keep the database status vocabulary aligned with the app and notification code.
