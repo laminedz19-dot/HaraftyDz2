@@ -178,7 +178,6 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final pendingExists = _quotes.any((quote) => quote['status'] == 'pending');
     return Card(
       margin: const EdgeInsets.only(top: 10),
       child: Padding(
@@ -236,8 +235,6 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
                             style: const TextStyle(fontSize: 11, color: Colors.black54),
                           ),
                         ),
-                      if (!widget.isArtisan && status == 'pending' && !expired && !pendingExists == false)
-                        const SizedBox(height: 2),
                       if (!widget.isArtisan && status == 'pending' && !expired && ! _quotes.any((other) => other['status'] == 'accepted')) ...[
                         const SizedBox(height: 8),
                         Row(children: [
