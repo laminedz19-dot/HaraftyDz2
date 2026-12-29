@@ -327,8 +327,40 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
             FutureBuilder<List<dynamic>>(
               future: _reviewsFuture,
               builder: (context, snapshot) {
-                if (!snapshot.hasData || snapshot.data!.isEmpty) return const SizedBox.shrink();
+                if (snapshot.hasError) {
+                  return _ServiceMessage(
+                    text: fr ? 'Customer reviews could not be loaded.' : 'تعذّر تحميل تقييمات الزبائن.',
+                    action: fr ? 'Retry' : 'إعادة المحاولة',
+                    onPressed: () => setState(() => _reviewsFuture = _loadReviews()),
+                  );
+                }
+                if (!snapshot.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 18),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
                 final reviews = snapshot.data!;
+                if (reviews.isEmpty) {
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.rate_review_outlined, color: Color(0xFF0E5A41), size: 28),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              fr ? 'No customer reviews yet.' : 'لا توجد تقييمات من الزبائن حتى الآن.',
+                              style: const TextStyle(color: Colors.black54),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
                 final average = reviews.fold<double>(0, (sum, item) => sum + ((item['rating'] as num?)?.toDouble() ?? 0)) / reviews.length;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
