@@ -46,6 +46,9 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
       db.from('account_deletion_requests').select('id').eq('status', 'requested'),
       db.from('artisan_profiles').select('user_id').not('trial_started_at', 'is', null).gt('trial_ends_at', DateTime.now().toUtc().toIso8601String()),
       db.from('artisan_profiles').select('user_id').not('trial_started_at', 'is', null).lt('trial_ends_at', DateTime.now().toUtc().toIso8601String()),
+      db.from('service_requests').select('id'),
+      db.from('service_requests').select('id').eq('status', 'completed'),
+      db.from('reviews').select('id'),
     ]);
     return {
       'users': (results[0] as List).length,
@@ -56,6 +59,9 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
       'deletions': (results[5] as List).length,
       'activeTrials': (results[6] as List).length,
       'expiredTrials': (results[7] as List).length,
+      'serviceRequests': (results[8] as List).length,
+      'completedRequests': (results[9] as List).length,
+      'reviews': (results[10] as List).length,
     };
   }
 
@@ -194,6 +200,9 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
                         _StatCard(icon: Icons.verified_user_outlined, label: fr ? 'Vérifications en attente' : 'طلبات توثيق معلقة', value: data['verification']!),
                         _StatCard(icon: Icons.flag_outlined, label: fr ? 'Signalements ouverts' : 'بلاغات مفتوحة', value: data['reports']!),
                         _StatCard(icon: Icons.person_remove_outlined, label: fr ? 'Suppressions demandées' : 'طلبات حذف الحساب', value: data['deletions']!),
+                        _StatCard(icon: Icons.assignment_outlined, label: fr ? 'Service requests' : 'طلبات الخدمات', value: data['serviceRequests']!),
+                        _StatCard(icon: Icons.task_alt_rounded, label: fr ? 'Completed services' : 'خدمات مكتملة', value: data['completedRequests']!),
+                        _StatCard(icon: Icons.star_outline_rounded, label: fr ? 'Customer reviews' : 'تقييمات الزبائن', value: data['reviews']!),
                       ],
                     );
                   },
