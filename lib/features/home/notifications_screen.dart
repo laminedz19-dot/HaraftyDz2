@@ -15,6 +15,9 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   final _client = Supabase.instance.client;
   late Future<List<dynamic>> _future;
+  static const int _pageSize = 50;
+  bool _hasMore = true;
+  bool _loadingMore = false;
   bool get _fr => AppText.isFrench(context);
 
   @override
@@ -25,13 +28,47 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Future<List<dynamic>> _load() async {
     final user = _client.auth.currentUser;
-    if (user == null) return [];
-    return await _client
+    if (user == null) {
+      _hasMore = false;
+      return [];
+    }
+    final rows = await _client
         .from('notifications')
         .select('id,title,body,kind,data,read_at,created_at')
         .eq('user_id', user.id)
         .order('created_at', ascending: false)
-        .limit(100);
+        .order('id', ascending: false)
+        .range(0, _pageSize - 1);
+    _hasMore = rows.length == _pageSize;
+    return rows;
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore) return;
+    setState(() => _loadingMore = true);
+    try {
+      final user = _client.auth.currentUser;
+      if (user == null) return;
+      final currentRows = await _future;
+      final nextRows = await _client
+          .from('notifications')
+          .select('id,title,body,kind,data,read_at,created_at')
+          .eq('user_id', user.id)
+          .order('created_at', ascending: false)
+          .order('id', ascending: false)
+          .range(currentRows.length, currentRows.length + _pageSize - 1);
+      if (!mounted) return;
+      _hasMore = nextRows.length == _pageSize;
+      setState(() => _future = Future.value([...currentRows, ...nextRows]));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr ? 'Could not load older notifications.' : 'تعذّر تحميل الإشعارات الأقدم.'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
   }
 
   Future<void> _markRead(Map<String, dynamic> row) async {
@@ -130,9 +167,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               onRefresh: () async => setState(() => _future = _load()),
               child: ListView.separated(
                 padding: const EdgeInsets.all(14),
-                itemCount: rows.length,
+                itemCount: rows.length + (_hasMore ? 1 : 0),
                 separatorBuilder: (_, __) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
+                  if (index == rows.length) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: _loadingMore
+                            ? const CircularProgressIndicator()
+                            : OutlinedButton.icon(
+                                onPressed: _loadMore,
+                                icon: const Icon(Icons.expand_more_rounded),
+                                label: Text(fr ? 'Load older notifications' : 'عرض الإشعارات الأقدم'),
+                              ),
+                      ),
+                    );
+                  }
                   final row = rows[index] as Map<String, dynamic>;
                   final unread = row['read_at'] == null;
                   return Card(
