@@ -35,10 +35,29 @@ class _HaraftyAppState extends State<HaraftyApp> {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         useMaterial3: true,
+        primaryColor: navy,
         colorScheme: ColorScheme.fromSeed(
           seedColor: navy,
+          brightness: Brightness.light,
           primary: navy,
           secondary: gold,
+          tertiary: const Color(0xFF245B91),
+          surface: Colors.white,
+          error: const Color(0xFFB3261E),
+        ),
+        switchTheme: SwitchThemeData(
+          thumbColor: WidgetStateProperty.resolveWith((states) =>
+              states.contains(WidgetState.selected) ? navy : null),
+          trackColor: WidgetStateProperty.resolveWith((states) =>
+              states.contains(WidgetState.selected) ? const Color(0xFFB8C9DE) : null),
+        ),
+        checkboxTheme: CheckboxThemeData(
+          fillColor: WidgetStateProperty.resolveWith((states) =>
+              states.contains(WidgetState.selected) ? navy : null),
+        ),
+        radioTheme: RadioThemeData(
+          fillColor: WidgetStateProperty.resolveWith((states) =>
+              states.contains(WidgetState.selected) ? navy : null),
         ),
         scaffoldBackgroundColor: const Color(0xFFF4F6FA),
         appBarTheme: const AppBarTheme(
