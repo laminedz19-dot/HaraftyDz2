@@ -116,7 +116,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     try {
       final currentRows = await _future;
-      if (!mounted) return;
+      if (!mounted || _client.auth.currentUser?.id != userId) return;
       final index = currentRows.indexWhere(
         (item) => item['id'].toString() == notificationId,
       );
