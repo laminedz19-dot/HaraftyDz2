@@ -105,10 +105,10 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
     return Directionality(
       textDirection: fr ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8F6F0),
+        backgroundColor: const Color(0xFFF4F6FA),
         appBar: AppBar(
           title: Text(fr ? 'Demandes reçues' : 'الطلبات الواردة'),
-          backgroundColor: const Color(0xFF0E5A41),
+          backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
           actions: [
             TextButton(onPressed: () => widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr')), child: Text(fr ? 'العربية' : 'Français', style: const TextStyle(color: Colors.white))),
@@ -137,7 +137,7 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
                     child: filtered.isEmpty
                         ? ListView(children: [
                             const SizedBox(height: 90),
-                            const Icon(Icons.inbox_outlined, size: 58, color: Color(0xFF0E5A41)),
+                            const Icon(Icons.inbox_outlined, size: 58, color: Color(0xFF193A63)),
                             const SizedBox(height: 12),
                             Center(child: Text(fr ? 'Aucune demande dans cette catégorie.' : 'لا توجد طلبات في هذا التصنيف.')),
                           ])
@@ -189,7 +189,7 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
                                           onPressed: _updating ? null : () => _changeStatus(request, 'accepted'),
                                           icon: const Icon(Icons.check),
                                           label: Text(fr ? 'Accepter' : 'قبول'),
-                                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF193A63)),
                                         )),
                                       ]),
                                     ] else if (status == 'accepted') ...[
@@ -200,7 +200,7 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
                                           onPressed: _updating ? null : () => _changeStatus(request, 'completed'),
                                           icon: const Icon(Icons.task_alt_rounded),
                                           label: Text(fr ? 'Marquer comme terminée' : 'تأكيد إتمام الخدمة'),
-                                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0E5A41)),
+                                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF193A63)),
                                         ),
                                       ),
                                     ],
