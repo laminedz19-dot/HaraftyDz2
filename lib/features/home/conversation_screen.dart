@@ -127,7 +127,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
           ),
           callback: (payload) => _handleRealtimeMessage(payload, inserted: false),
         );
-    _messageChannel = channel.subscribe((status, error) {
+    final activeChannel = channel.subscribe((status, error) {
       if (status == RealtimeSubscribeStatus.subscribed) {
         if (!subscribed.isCompleted) subscribed.complete();
       } else if (status == RealtimeSubscribeStatus.channelError ||
@@ -141,10 +141,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
       }
     });
 
+    _messageChannel = activeChannel;
+
     try {
       await subscribed.future.timeout(const Duration(seconds: 12));
     } catch (_) {
-      if (identical(_messageChannel, _messageChannel)) {
+      if (identical(_messageChannel, activeChannel)) {
         final failedChannel = _messageChannel;
         _messageChannel = null;
         _subscribedConversationId = null;
