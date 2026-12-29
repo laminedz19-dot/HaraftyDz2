@@ -668,7 +668,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                             const SizedBox(height: 4),
                             OutlinedButton.icon(
                               onPressed: () => setState(() {
-                                _visibleCount = (_visibleCount + _pageSize).clamp(0, artisans.length);
+                                _visibleCount = (_visibleCount + _pageSize).clamp(0, artisans.length).toInt();
                               }),
                               icon: const Icon(Icons.expand_more_rounded),
                               label: Text(
