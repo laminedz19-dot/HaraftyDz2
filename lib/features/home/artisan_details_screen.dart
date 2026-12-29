@@ -33,6 +33,7 @@ class ArtisanDetailsScreen extends StatefulWidget {
 class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
   final _client = Supabase.instance.client;
   late Future<List<dynamic>> _servicesFuture;
+  late Future<List<dynamic>> _portfolioFuture;
   bool _sending = false;
   bool get _fr => AppText.isFrench(context);
 
@@ -40,6 +41,7 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
   void initState() {
     super.initState();
     _servicesFuture = _loadServices();
+    _portfolioFuture = _loadPortfolio();
   }
 
   Future<List<dynamic>> _loadServices() async => await _client
@@ -48,6 +50,14 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
       .eq('artisan_id', widget.artisanId)
       .eq('is_active', true)
       .order('title');
+
+  Future<List<dynamic>> _loadPortfolio() async => await _client
+      .from('artisan_portfolio_items')
+      .select('id,storage_path,caption')
+      .eq('artisan_id', widget.artisanId)
+      .eq('media_type', 'image')
+      .order('sort_order')
+      .order('created_at', ascending: false);
 
   String _price(Map<String, dynamic> service) {
     final low = service['price_min']?.toString();
@@ -240,7 +250,46 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                 ]),
               ),
             ),
-            const SizedBox(height: 18),
+            FutureBuilder<List<dynamic>>(
+              future: _portfolioFuture,
+              builder: (context, snapshot) {
+                if (!snapshot.hasData || snapshot.data!.isEmpty) return const SizedBox.shrink();
+                final photos = snapshot.data!;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(fr ? 'Completed work' : 'نماذج من الأعمال المنجزة', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 150,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: photos.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 10),
+                        itemBuilder: (context, index) {
+                          final photo = photos[index] as Map<String, dynamic>;
+                          final url = _client.storage.from('artisan-portfolio').getPublicUrl(photo['storage_path'].toString());
+                          return ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Image.network(
+                              url,
+                              width: 190,
+                              height: 150,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const SizedBox(
+                                width: 190,
+                                child: ColoredBox(color: Color(0xFFE5F1EA), child: Icon(Icons.broken_image_outlined)),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                  ],
+                );
+              },
+            ),
             Text(fr ? 'Available services' : 'الخدمات المتاحة', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
             FutureBuilder<List<dynamic>>(
