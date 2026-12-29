@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
 import 'conversation_screen.dart';
+import 'service_quotes_panel.dart';
 
 class CustomerRequestsScreen extends StatefulWidget {
   const CustomerRequestsScreen({super.key, required this.onLocaleChanged});
@@ -310,6 +311,11 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
                           const SizedBox(height: 8),
                           Text(fr ? 'Suggested date: ${_date(row['proposed_at'])}' : 'التاريخ المقترح: ${_date(row['proposed_at'])}', style: const TextStyle(color: Colors.black54)),
                         ],
+                        ServiceQuotesPanel(
+                          requestId: row['id'].toString(),
+                          isArtisan: false,
+                          requestPending: status == 'pending',
+                        ),
                         const SizedBox(height: 10),
                         Wrap(
                           spacing: 8,
