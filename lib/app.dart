@@ -24,8 +24,8 @@ class _HaraftyAppState extends State<HaraftyApp> {
 
   @override
   Widget build(BuildContext context) {
-    const green = Color(0xFF0E5A41);
-    const gold = Color(0xFFE7B64C);
+    const navy = Color(0xFF193A63);
+    const gold = Color(0xFFD9A441);
 
     return MaterialApp(
       title: 'حرفتي DZ',
@@ -36,13 +36,13 @@ class _HaraftyAppState extends State<HaraftyApp> {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: green,
-          primary: green,
+          seedColor: navy,
+          primary: navy,
           secondary: gold,
         ),
-        scaffoldBackgroundColor: const Color(0xFFF8F6F0),
+        scaffoldBackgroundColor: const Color(0xFFF4F6FA),
         appBarTheme: const AppBarTheme(
-          backgroundColor: green,
+          backgroundColor: navy,
           foregroundColor: Colors.white,
           centerTitle: false,
           elevation: 0,
@@ -54,15 +54,15 @@ class _HaraftyAppState extends State<HaraftyApp> {
           contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFE3E8E3)),
+            borderSide: const BorderSide(color: Color(0xFFDCE3ED)),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFE3E8E3)),
+            borderSide: const BorderSide(color: Color(0xFFDCE3ED)),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: green, width: 1.6),
+            borderSide: const BorderSide(color: navy, width: 1.6),
           ),
           errorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
@@ -71,7 +71,7 @@ class _HaraftyAppState extends State<HaraftyApp> {
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            backgroundColor: green,
+            backgroundColor: navy,
             foregroundColor: Colors.white,
             minimumSize: const Size(0, 48),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -81,10 +81,10 @@ class _HaraftyAppState extends State<HaraftyApp> {
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
-            foregroundColor: green,
+            foregroundColor: navy,
             minimumSize: const Size(0, 46),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-            side: const BorderSide(color: Color(0xFFB9CFC3)),
+            side: const BorderSide(color: Color(0xFFB8C9DE)),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
           ),
         ),
@@ -111,7 +111,7 @@ class _SplashScreen extends StatelessWidget {
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF8F6F0),
+          backgroundColor: const Color(0xFFF4F6FA),
           body: SafeArea(
             child: Center(
               child: Padding(
@@ -127,7 +127,7 @@ class _SplashScreen extends StatelessWidget {
                       errorBuilder: (context, error, stackTrace) => const Icon(
                         Icons.handyman_rounded,
                         size: 130,
-                        color: Color(0xFF0E5A41),
+                        color: Color(0xFF193A63),
                       ),
                     ),
                     const SizedBox(height: 28),
@@ -137,7 +137,7 @@ class _SplashScreen extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF0E5A41),
+                        color: Color(0xFF193A63),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -175,7 +175,7 @@ class _ConfigurationScreen extends StatelessWidget {
                   Icon(
                     Icons.handyman_outlined,
                     size: 64,
-                    color: Color(0xFF0E5A41),
+                    color: Color(0xFF193A63),
                   ),
                   SizedBox(height: 16),
                   Text(
