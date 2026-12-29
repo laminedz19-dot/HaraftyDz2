@@ -281,14 +281,38 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                           final url = _client.storage.from('artisan-portfolio').getPublicUrl(photo['storage_path'].toString());
                           return ClipRRect(
                             borderRadius: BorderRadius.circular(14),
-                            child: Image.network(
-                              url,
-                              width: 190,
-                              height: 150,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => const SizedBox(
+                            child: GestureDetector(
+                              onTap: () => showDialog<void>(
+                                context: context,
+                                builder: (dialogContext) => Dialog(
+                                  backgroundColor: Colors.black,
+                                  insetPadding: const EdgeInsets.all(12),
+                                  child: Stack(
+                                    children: [
+                                      InteractiveViewer(
+                                        child: Image.network(url, fit: BoxFit.contain),
+                                      ),
+                                      Positioned(
+                                        top: 4,
+                                        right: 4,
+                                        child: IconButton.filledTonal(
+                                          onPressed: () => Navigator.pop(dialogContext),
+                                          icon: const Icon(Icons.close_rounded),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              child: Image.network(
+                                url,
                                 width: 190,
-                                child: ColoredBox(color: Color(0xFFE5F1EA), child: Icon(Icons.broken_image_outlined)),
+                                height: 150,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const SizedBox(
+                                  width: 190,
+                                  child: ColoredBox(color: Color(0xFFE5F1EA), child: Icon(Icons.broken_image_outlined)),
+                                ),
                               ),
                             ),
                           );
