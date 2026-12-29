@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -30,6 +32,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
   String? _error;
   RealtimeChannel? _messageChannel;
   String? _subscribedConversationId;
+  StreamSubscription<AuthState>? _authSubscription;
+  String? _sessionUserId;
   bool get _fr => AppText.isFrench(context);
 
   bool _isSameSignedInUser(String userId) =>
@@ -54,6 +58,21 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   void initState() {
     super.initState();
+    _sessionUserId = _client.auth.currentUser?.id;
+    _authSubscription = _client.auth.onAuthStateChange.listen((state) {
+      final nextUserId = state.session?.user.id;
+      if (nextUserId == _sessionUserId) return;
+      _sessionUserId = nextUserId;
+      if (nextUserId == null) {
+        _clearForChangedSession();
+      } else {
+        _clearForChangedSession().then((_) {
+          if (mounted && _client.auth.currentUser?.id == nextUserId) {
+            _load();
+          }
+        });
+      }
+    });
     _load();
   }
 
@@ -63,6 +82,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     if (channel != null) {
       _client.removeChannel(channel);
     }
+    _authSubscription?.cancel();
     _message.dispose();
     _scrollController.dispose();
     super.dispose();
