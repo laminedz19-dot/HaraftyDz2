@@ -126,7 +126,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
     if (previous != null) {
       await _client.removeChannel(previous);
     }
-    if (!mounted || _client.auth.currentUser == null) return;
+    if (!mounted ||
+        _client.auth.currentUser?.id != userId ||
+        _sessionUserId != userId ||
+        widget.requestId != expectedRequestId) return;
     _subscribedConversationId = conversationId;
 
     final subscribed = Completer<void>();
@@ -220,7 +223,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final userId = _client.auth.currentUser?.id;
       if (senderId != null && senderId != userId && row['read_at'] == null) {
         final readAt = DateTime.now().toUtc().toIso8601String();
-        _markMessageRead(messageId, readAt, expectedUserId);
+        _markMessageRead(
+          messageId,
+          readAt,
+          expectedUserId,
+          expectedRequestId,
+          expectedConversationId,
+        );
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scrollController.hasClients) {
@@ -240,17 +249,24 @@ class _ConversationScreenState extends State<ConversationScreen> {
     String messageId,
     String readAt,
     String expectedUserId,
+    String expectedRequestId,
+    String expectedConversationId,
   ) async {
     if (!_isSameSignedInUser(expectedUserId) ||
-        _sessionUserId != expectedUserId) return;
+        _sessionUserId != expectedUserId ||
+        widget.requestId != expectedRequestId ||
+        _subscribedConversationId != expectedConversationId) return;
     try {
       await _client
           .from('messages')
           .update({'read_at': readAt})
-          .eq('id', messageId);
+          .eq('id', messageId)
+          .eq('conversation_id', expectedConversationId);
       if (!mounted ||
           !_isSameSignedInUser(expectedUserId) ||
-          _sessionUserId != expectedUserId) return;
+          _sessionUserId != expectedUserId ||
+          widget.requestId != expectedRequestId ||
+          _subscribedConversationId != expectedConversationId) return;
       final currentIndex = _messages.indexWhere(
         (message) => message['id'].toString() == messageId,
       );
@@ -355,6 +371,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
         await _client
             .from('messages')
             .update({'read_at': readAt})
+            .eq('conversation_id', id)
             .inFilter('id', unread);
         if (!_loadContextIsCurrent(currentUser.id, requestId, revision)) return;
         final unreadIds = unread.map((id) => id.toString()).toSet();
