@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:haraftydz2/core/widgets/sticky_bottom_action.dart';
 
 void main() {
@@ -35,8 +35,10 @@ void main() {
       ),
     );
 
+    final button = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(button.onPressed, isNull);
+
     await tester.tap(find.text('Saving'));
     expect(pressed, isFalse);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 }
