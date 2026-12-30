@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -26,28 +28,33 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
   late Future<Map<String, int>> _overview;
   late Future<int> _unreadCountFuture;
   RealtimeChannel? _notificationChannel;
+  StreamSubscription<AuthState>? _authSubscription;
+  String? _sessionUserId;
+  int _sessionRevision = 0;
 
   bool get _fr => AppText.isFrench(context);
   bool get _isAdmin => widget.role == 'admin';
 
-  Future<int> _loadUnreadCount() async {
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return 0;
+  Future<int> _loadUnreadCount([String? userId]) async {
+    final expectedUserId = userId ?? Supabase.instance.client.auth.currentUser?.id;
+    if (expectedUserId == null) return 0;
     final response = await Supabase.instance.client
         .from('notifications')
         .select('id')
-        .eq('user_id', user.id)
+        .eq('user_id', expectedUserId)
         .isFilter('read_at', null)
         .count(CountOption.exact);
+    if (!mounted ||
+        Supabase.instance.client.auth.currentUser?.id != expectedUserId ||
+        _sessionUserId != expectedUserId) return 0;
     return response.count;
   }
 
-  Future<void> _subscribeToUnreadNotifications() async {
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null || !mounted) return;
+  void _subscribeToUnreadNotifications(String? userId) {
+    if (userId == null || !mounted) return;
     final client = Supabase.instance.client;
-    _notificationChannel = client
-        .channel('home-notifications-${user.id}')
+    final channel = client
+        .channel('home-notifications-$userId')
         .onPostgresChanges(
           event: PostgresChangeEvent.insert,
           schema: 'public',
@@ -55,7 +62,7 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
             column: 'user_id',
-            value: user.id,
+            value: userId,
           ),
           callback: (_) => _refreshUnreadCount(),
         )
@@ -66,17 +73,22 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
             column: 'user_id',
-            value: user.id,
+            value: userId,
           ),
           callback: (_) => _refreshUnreadCount(),
         )
         .subscribe();
+    _notificationChannel = channel;
   }
 
   Future<void> _refreshUnreadCount() async {
+    final userId = _sessionUserId;
+    if (userId == null) return;
+    final revision = _sessionRevision;
     try {
-      final count = await _loadUnreadCount();
-      if (mounted) {
+      final count = await _loadUnreadCount(userId);
+      if (mounted && revision == _sessionRevision && _sessionUserId == userId &&
+          Supabase.instance.client.auth.currentUser?.id == userId) {
         setState(() => _unreadCountFuture = Future.value(count));
       }
     } catch (_) {
@@ -87,13 +99,30 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
   @override
   void initState() {
     super.initState();
-    _unreadCountFuture = _loadUnreadCount();
-    _overview = _loadOverview();
-    _subscribeToUnreadNotifications();
+    _sessionUserId = Supabase.instance.client.auth.currentUser?.id;
+    _unreadCountFuture = _loadUnreadCount(_sessionUserId);
+    _overview = _loadOverview(_sessionUserId);
+    _subscribeToUnreadNotifications(_sessionUserId);
+    _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
+      final nextUserId = state.session?.user.id;
+      if (nextUserId == _sessionUserId) return;
+      _sessionUserId = nextUserId;
+      _sessionRevision++;
+      final oldChannel = _notificationChannel;
+      _notificationChannel = null;
+      if (oldChannel != null) Supabase.instance.client.removeChannel(oldChannel);
+      if (!mounted) return;
+      setState(() {
+        _unreadCountFuture = _loadUnreadCount(nextUserId);
+        _overview = _loadOverview(nextUserId);
+      });
+      _subscribeToUnreadNotifications(nextUserId);
+    });
   }
 
   @override
   void dispose() {
+    _authSubscription?.cancel();
     final channel = _notificationChannel;
     if (channel != null) {
       Supabase.instance.client.removeChannel(channel);
@@ -101,8 +130,11 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
     super.dispose();
   }
 
-  Future<Map<String, int>> _loadOverview() async {
-    if (!_isAdmin) return const {};
+  Future<Map<String, int>> _loadOverview([String? userId]) async {
+    final expectedUserId = userId ?? Supabase.instance.client.auth.currentUser?.id;
+    final revision = _sessionRevision;
+    if (!_isAdmin || expectedUserId == null ||
+        Supabase.instance.client.auth.currentUser?.id != expectedUserId) return const {};
     final db = Supabase.instance.client;
     final results = await Future.wait([
       db.from('profiles').select('id'),
@@ -122,6 +154,9 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
           .lte('starts_at', DateTime.now().toUtc().toIso8601String())
           .gt('ends_at', DateTime.now().toUtc().toIso8601String()),
     ]);
+    if (!mounted || revision != _sessionRevision ||
+        _sessionUserId != expectedUserId ||
+        db.auth.currentUser?.id != expectedUserId) return const {};
     return {
       'users': (results[0] as List).length,
       'artisans': (results[1] as List).length,
@@ -167,7 +202,7 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
                       await Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => NotificationsScreen(onLocaleChanged: widget.onLocaleChanged),
                       ));
-                      if (mounted) setState(() => _unreadCountFuture = _loadUnreadCount());
+                      if (mounted) setState(() => _unreadCountFuture = _loadUnreadCount(_sessionUserId));
                     },
                     icon: const Icon(Icons.notifications_outlined),
                   ),
@@ -226,7 +261,7 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
         ),
         body: RefreshIndicator(
           onRefresh: () async {
-            setState(() => _overview = _loadOverview());
+            setState(() => _overview = _loadOverview(_sessionUserId));
             await _overview;
           },
           child: ListView(
