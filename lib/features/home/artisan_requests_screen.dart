@@ -22,6 +22,7 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
   bool _loading = true;
   bool _updating = false;
   String? _error;
+  int _loadRevision = 0;
   String _filter = 'all';
   StreamSubscription<AuthState>? _authSubscription;
   String? _sessionUserId;
@@ -66,6 +67,7 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
 
   Future<void> _loadForUser(String? userId) async {
     if (!mounted) return;
+    final revision = ++_loadRevision;
     if (userId == null) {
       setState(() {
         _requests = [];
@@ -80,13 +82,19 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
           .select('id,customer_id,description,status,proposed_at,created_at,commune_id')
           .eq('artisan_id', userId)
           .order('created_at', ascending: false);
-      if (!mounted || _client.auth.currentUser?.id != userId) return;
+      if (!mounted ||
+          _client.auth.currentUser?.id != userId ||
+          _sessionUserId != userId ||
+          revision != _loadRevision) return;
       setState(() {
         _requests = rows.cast<Map<String, dynamic>>();
         _loading = false;
       });
     } catch (_) {
-      if (!mounted || _client.auth.currentUser?.id != userId) return;
+      if (!mounted ||
+          _client.auth.currentUser?.id != userId ||
+          _sessionUserId != userId ||
+          revision != _loadRevision) return;
       setState(() {
         _loading = false;
         _error = _fr ? 'Impossible de charger les demandes.' : 'تعذّر تحميل الطلبات. حاول مجدداً.';
@@ -108,6 +116,7 @@ class _ArtisanRequestsScreenState extends State<ArtisanRequestsScreen> {
           .from('service_requests')
           .update({'status': status})
           .eq('id', request['id'])
+          .eq('artisan_id', userId)
           .eq('status', current)
           .select('id');
       if (updated.isEmpty) {
