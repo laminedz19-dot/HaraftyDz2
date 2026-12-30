@@ -85,7 +85,8 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
     } catch (_) {
       if (!mounted ||
           _client.auth.currentUser?.id != userId ||
-          revision != _loadRevision) return;
+          revision != _loadRevision ||
+          sessionRevision != _sessionRevision) return;
       setState(() {
         _loading = false;
         _error = _fr ? 'Impossible de charger vos services.' : 'تعذّر تحميل خدماتك. حاول مجدداً.';
@@ -205,10 +206,10 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
       await _client.from('artisan_services').delete()
           .eq('id', service['id'])
           .eq('artisan_id', userId);
-      if (!mounted || _client.auth.currentUser?.id != userId) return;
+      if (!mounted || _client.auth.currentUser?.id != userId || sessionRevision != _sessionRevision) return;
       await _load();
     } catch (_) {
-      if (mounted && _client.auth.currentUser?.id == userId) {
+      if (mounted && _client.auth.currentUser?.id == userId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_fr ? 'Suppression impossible.' : 'تعذّر حذف الخدمة.')));
       }
     }
