@@ -153,6 +153,7 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
 
   Future<void> _requestBooking() async {
     final user = _client.auth.currentUser;
+    final sessionRevision = _sessionRevision;
     final requestId = widget.requestId;
     final artisanId = widget.artisanId;
     if (user == null || !_canRequest || artisanId == null || _busy) return;
@@ -224,7 +225,11 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
         await _load();
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted &&
+          sessionRevision == _sessionRevision &&
+          _client.auth.currentUser?.id == user.id) {
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -237,6 +242,7 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
 
   Future<void> _changeStatus(Map<String, dynamic> booking, String status) async {
     final user = _client.auth.currentUser;
+    final sessionRevision = _sessionRevision;
     final requestId = widget.requestId;
     if (user == null || _busy || booking['request_id']?.toString() != requestId) return;
     setState(() => _busy = true);
@@ -259,7 +265,12 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
         await _load();
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted &&
+          sessionRevision == _sessionRevision &&
+          _client.auth.currentUser?.id == user.id &&
+          widget.requestId == requestId) {
+        setState(() => _busy = false);
+      }
     }
   }
 
