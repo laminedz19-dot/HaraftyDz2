@@ -162,22 +162,14 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  fr ? 'Before adding photos' : 'ملاحظة قبل إضافة الصور',
-                  style: const TextStyle(
-                    color: Color(0xFF193A63),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                Text(fr ? 'Before adding photos' : 'ملاحظة قبل إضافة الصور',
+                    style: const TextStyle(color: Color(0xFF193A63), fontWeight: FontWeight.w700)),
                 const SizedBox(height: 5),
                 Text(
                   fr
                       ? 'Complete your professional profile first: choose your specialty, wilaya and commune, enter your experience, then save. After that, return here to add your work photos.'
                       : 'أكمل ملفك المهني أولاً: اختر تخصصك وولايتك وبلديتك، وأدخل سنوات خبرتك، ثم احفظ الملف. بعد ذلك ارجع إلى هنا لإضافة صور أعمالك.',
-                  style: const TextStyle(
-                    color: Color(0xFF34465A),
-                    height: 1.45,
-                  ),
+                  style: const TextStyle(color: Color(0xFF34465A), height: 1.45),
                 ),
               ],
             ),
@@ -270,7 +262,7 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
                   ),
                 ],
               );
-              /*            }
+            }
             return RefreshIndicator(
               onRefresh: () async => setState(() => _itemsFuture = _load()),
               child: ListView(
@@ -340,7 +332,7 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
                       ],
                     ),
                   );
-                  },
+                    },
                   ),
                 ],
               ),
