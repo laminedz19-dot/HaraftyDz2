@@ -8,6 +8,7 @@ import '../home/customer_directory_screen.dart';
 import '../home/artisan_profile_screen.dart';
 import '../home/role_home_screen.dart';
 import 'password_recovery_screen.dart';
+import 'password_recovery_state.dart';
 import 'sign_in_screen.dart';
 
 class AuthGate extends StatefulWidget {
@@ -33,14 +34,10 @@ class _AuthGateState extends State<AuthGate> {
     _authSubscription = _client.auth.onAuthStateChange.listen((state) {
       if (!mounted) return;
       setState(() {
-        // Keep the recovery screen mounted while Supabase emits userUpdated
-        // after a successful password change. Leave recovery only on sign-out;
-        // PasswordRecoveryScreen also completes the flow explicitly.
-        if (state.event == AuthChangeEvent.passwordRecovery) {
-          _passwordRecovery = true;
-        } else if (state.event == AuthChangeEvent.signedOut) {
-          _passwordRecovery = false;
-        }
+        _passwordRecovery = nextPasswordRecoveryState(
+          current: _passwordRecovery,
+          event: state.event,
+        );
         _authRevision++;
       });
     });
