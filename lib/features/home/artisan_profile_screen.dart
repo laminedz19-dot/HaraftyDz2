@@ -47,6 +47,9 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
   int _pendingRequests = 0;
   int _acceptedRequests = 0;
   int _completedRequests = 0;
+  int _responseRate = 0;
+  double _averageRating = 0;
+  int _reviewCount = 0;
   bool _loading = true;
   bool _saving = false;
   String? _error;
@@ -105,6 +108,11 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         _client.from('service_requests').count(CountOption.exact).eq('artisan_id', userId).eq('status', 'pending'),
         _client.from('service_requests').count(CountOption.exact).eq('artisan_id', userId).eq('status', 'accepted'),
         _client.from('service_requests').count(CountOption.exact).eq('artisan_id', userId).eq('status', 'completed'),
+        _client.from('service_requests')
+            .count(CountOption.exact)
+            .eq('artisan_id', userId)
+            .inFilter('status', ['accepted', 'rejected', 'completed']),
+        _client.from('reviews').select('rating').eq('artisan_id', userId),
       ]);
       final profile = results[2] as Map<String, dynamic>?;
       final contact = results[3] as Map<String, dynamic>?;
@@ -113,6 +121,16 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
       final pendingRequests = results[6] as int;
       final acceptedRequests = results[7] as int;
       final completedRequests = results[8] as int;
+      final respondedRequests = results[9] as int;
+      final reviews = (results[10] as List).cast<Map<String, dynamic>>();
+      final ratingTotal = reviews.fold<double>(
+        0,
+        (sum, review) => sum + ((review['rating'] as num?)?.toDouble() ?? 0),
+      );
+      final averageRating = reviews.isEmpty ? 0.0 : ratingTotal / reviews.length;
+      final responseRate = totalRequests == 0
+          ? 0
+          : ((respondedRequests / totalRequests) * 100).round();
       final categories = (results[0] as List).cast<Map<String, dynamic>>();
       final wilayas = (results[1] as List).cast<Map<String, dynamic>>();
       List<Map<String, dynamic>> communes = [];
@@ -142,6 +160,9 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         _pendingRequests = pendingRequests;
         _acceptedRequests = acceptedRequests;
         _completedRequests = completedRequests;
+        _responseRate = responseRate;
+        _averageRating = averageRating;
+        _reviewCount = reviews.length;
         _loading = false;
       });
     } catch (_) {
@@ -350,6 +371,9 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                     pending: _pendingRequests,
                     accepted: _acceptedRequests,
                     completed: _completedRequests,
+                    responseRate: _responseRate,
+                    averageRating: _averageRating,
+                    reviewCount: _reviewCount,
                     french: fr,
                   ),
                   const SizedBox(height: 10),
@@ -581,6 +605,9 @@ class _ArtisanRequestStats extends StatelessWidget {
     required this.pending,
     required this.accepted,
     required this.completed,
+    required this.responseRate,
+    required this.averageRating,
+    required this.reviewCount,
     required this.french,
   });
 
@@ -588,15 +615,20 @@ class _ArtisanRequestStats extends StatelessWidget {
   final int pending;
   final int accepted;
   final int completed;
+  final int responseRate;
+  final double averageRating;
+  final int reviewCount;
   final bool french;
 
   @override
   Widget build(BuildContext context) {
     final items = [
-      (french ? 'Total' : 'المجموع', total, Icons.assignment_outlined),
-      (french ? 'En attente' : 'قيد الانتظار', pending, Icons.hourglass_top_rounded),
-      (french ? 'Acceptées' : 'مقبولة', accepted, Icons.check_circle_outline),
-      (french ? 'Terminées' : 'مكتملة', completed, Icons.task_alt_rounded),
+      (french ? 'Total requests' : 'إجمالي الطلبات', total, Icons.assignment_outlined),
+      (french ? 'Pending' : 'قيد الانتظار', pending, Icons.hourglass_top_rounded),
+      (french ? 'Accepted' : 'مقبولة', accepted, Icons.check_circle_outline),
+      (french ? 'Completed' : 'مكتملة', completed, Icons.task_alt_rounded),
+      (french ? 'Response rate' : 'نسبة الرد', responseRate, Icons.reply_all_rounded),
+      (french ? 'Reviews · $reviewCount' : 'التقييمات · $reviewCount', averageRating, Icons.star_outline_rounded),
     ];
     return Card(
       margin: EdgeInsets.zero,
@@ -611,32 +643,46 @@ class _ArtisanRequestStats extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              french ? 'Activity overview' : 'ملخص نشاطك',
+              french ? 'Performance overview' : 'ملخص الأداء',
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: items.map((item) => Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Column(
-                    children: [
-                      Icon(item.$3, color: const Color(0xFF193A63), size: 20),
-                      const SizedBox(height: 5),
-                      Text(
-                        item.$2.toString(),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 19),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        item.$1,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 10, color: Colors.black54),
-                      ),
-                    ],
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 6,
+              childAspectRatio: 1.05,
+              children: items.map((item) => Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(item.$3, color: const Color(0xFF193A63), size: 20),
+                  const SizedBox(height: 5),
+                  Text(
+                    item.$2 is double
+                        ? (item.$2 as double).toStringAsFixed(1)
+                        : item.$2.toString(),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
                   ),
-                ),
+                  const SizedBox(height: 3),
+                  Text(
+                    item.$1,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10, color: Colors.black54),
+                  ),
+                ],
               )).toList(),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              french
+                  ? 'Response rate is calculated from accepted, rejected and completed requests.'
+                  : 'تُحسب نسبة الرد من الطلبات المقبولة والمرفوضة والمكتملة.',
+              style: const TextStyle(fontSize: 10, color: Colors.black45),
+              textAlign: TextAlign.center,
             ),
           ],
         ),
