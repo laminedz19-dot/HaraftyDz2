@@ -19,6 +19,7 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
   List<Map<String, dynamic>> _services = [];
   bool _loading = true;
   String? _error;
+  int _loadRevision = 0;
   bool get _fr => AppText.isFrench(context);
 
   @override
@@ -28,18 +29,36 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
   }
 
   Future<void> _load() async {
+    final userId = _client.auth.currentUser?.id;
+    final revision = ++_loadRevision;
+    if (userId == null) {
+      if (mounted) {
+        setState(() {
+          _services = [];
+          _loading = false;
+          _error = null;
+        });
+      }
+      return;
+    }
     setState(() { _loading = true; _error = null; });
     try {
       final rows = await _client.from('artisan_services')
           .select('id,title,description,price_min,price_max,is_active')
-          .eq('artisan_id', _client.auth.currentUser!.id)
+          .eq('artisan_id', userId)
           .order('title');
-      if (mounted) setState(() {
+      if (!mounted ||
+          _client.auth.currentUser?.id != userId ||
+          revision != _loadRevision) return;
+      setState(() {
         _services = rows.cast<Map<String, dynamic>>();
         _loading = false;
       });
     } catch (_) {
-      if (mounted) setState(() {
+      if (!mounted ||
+          _client.auth.currentUser?.id != userId ||
+          revision != _loadRevision) return;
+      setState(() {
         _loading = false;
         _error = _fr ? 'Impossible de charger vos services.' : 'تعذّر تحميل خدماتك. حاول مجدداً.';
       });
@@ -116,15 +135,24 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
   }
 
   Future<void> _toggle(Map<String, dynamic> service, bool active) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return;
     try {
-      await _client.from('artisan_services').update({'is_active': active}).eq('id', service['id']);
+      await _client.from('artisan_services').update({'is_active': active})
+          .eq('id', service['id'])
+          .eq('artisan_id', userId);
+      if (!mounted || _client.auth.currentUser?.id != userId) return;
       await _load();
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_fr ? 'Modification impossible.' : 'تعذّر تحديث الخدمة.')));
+      if (mounted && _client.auth.currentUser?.id == userId) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_fr ? 'Modification impossible.' : 'تعذّر تحديث الخدمة.')));
+      }
     }
   }
 
   Future<void> _delete(Map<String, dynamic> service) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return;
     final confirm = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
       title: Text(_fr ? 'Supprimer ce service ?' : 'حذف هذه الخدمة؟'),
       content: Text(service['title'].toString()),
@@ -133,12 +161,17 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
         FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(_fr ? 'Supprimer' : 'حذف')),
       ],
     ));
-    if (confirm != true) return;
+    if (confirm != true || !mounted || _client.auth.currentUser?.id != userId) return;
     try {
-      await _client.from('artisan_services').delete().eq('id', service['id']);
+      await _client.from('artisan_services').delete()
+          .eq('id', service['id'])
+          .eq('artisan_id', userId);
+      if (!mounted || _client.auth.currentUser?.id != userId) return;
       await _load();
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_fr ? 'Suppression impossible.' : 'تعذّر حذف الخدمة.')));
+      if (mounted && _client.auth.currentUser?.id == userId) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_fr ? 'Suppression impossible.' : 'تعذّر حذف الخدمة.')));
+      }
     }
   }
 
