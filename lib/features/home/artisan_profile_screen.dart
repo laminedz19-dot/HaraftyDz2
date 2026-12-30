@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
 import '../../core/subscription_dates.dart';
+import '../../core/widgets/sticky_bottom_action.dart';
 import 'artisan_services_screen.dart';
 import 'artisan_requests_screen.dart';
 import 'artisan_subscription_screen.dart';
@@ -448,16 +449,15 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                     label: Text(fr ? 'Gérer mon portfolio' : 'إدارة معرض أعمالي'),
                   ),
                   const SizedBox(height: 12),
-                  SizedBox(
-                    height: 52,
-                    child: FilledButton.icon(
-                      onPressed: _saving ? null : _save,
-                      icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.save_outlined),
-                      label: Text(fr ? 'Enregistrer le profil' : 'حفظ الملف المهني'),
-                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF193A63)),
-                    ),
-                  ),
                 ],
+              ),
+        bottomNavigationBar: _loading
+            ? null
+            : StickyBottomAction(
+                label: fr ? 'Enregistrer le profil' : 'حفظ الملف المهني',
+                icon: Icons.save_outlined,
+                loading: _saving,
+                onPressed: _save,
               ),
       ),
     );
