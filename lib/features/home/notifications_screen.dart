@@ -181,12 +181,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Future<void> _loadMore() async {
     if (_loadingMore || !_hasMore) return;
+    final user = _client.auth.currentUser;
+    if (user == null || user.id != _sessionUserId) return;
+    final userId = user.id;
     final revision = _loadRevision;
     setState(() => _loadingMore = true);
     try {
-      final user = _client.auth.currentUser;
-      if (user == null || user.id != _sessionUserId) return;
-      final userId = user.id;
       final currentRows = await _future;
       if (!_sessionContextIsCurrent(userId, revision)) return;
       final nextRows = await _client
