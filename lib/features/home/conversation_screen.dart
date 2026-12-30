@@ -34,12 +34,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
   String? _subscribedConversationId;
   StreamSubscription<AuthState>? _authSubscription;
   String? _sessionUserId;
+  int _loadRevision = 0;
   bool get _fr => AppText.isFrench(context);
 
   bool _isSameSignedInUser(String userId) =>
       _client.auth.currentUser?.id == userId;
 
   Future<void> _clearForChangedSession() async {
+    ++_loadRevision;
     final channel = _messageChannel;
     _messageChannel = null;
     _subscribedConversationId = null;
@@ -77,6 +79,24 @@ class _ConversationScreenState extends State<ConversationScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant ConversationScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.requestId != widget.requestId) {
+      final channel = _messageChannel;
+      _messageChannel = null;
+      _subscribedConversationId = null;
+      if (channel != null) unawaited(_client.removeChannel(channel));
+      setState(() {
+        _conversationId = null;
+        _messages = [];
+        _loading = true;
+        _error = null;
+      });
+      _load();
+    }
+  }
+
+  @override
   void dispose() {
     final channel = _messageChannel;
     if (channel != null) {
@@ -88,11 +108,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
     super.dispose();
   }
 
-  Future<void> _subscribeToMessages(String conversationId) async {
+  Future<void> _subscribeToMessages(
+    String conversationId, {
+    required String expectedRequestId,
+  }) async {
     if (_subscribedConversationId == conversationId) return;
 
     final userId = _client.auth.currentUser?.id;
-    if (!mounted || userId == null || userId != _sessionUserId) return;
+    if (!mounted ||
+        userId == null ||
+        userId != _sessionUserId ||
+        widget.requestId != expectedRequestId) return;
 
     final previous = _messageChannel;
     _messageChannel = null;
@@ -119,6 +145,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
             payload,
             inserted: true,
             expectedUserId: userId,
+            expectedRequestId: expectedRequestId,
+            expectedConversationId: conversationId,
           ),
         )
         .onPostgresChanges(
@@ -134,6 +162,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
             payload,
             inserted: false,
             expectedUserId: userId,
+            expectedRequestId: expectedRequestId,
+            expectedConversationId: conversationId,
           ),
         );
     final activeChannel = channel.subscribe((status, error) {
@@ -169,10 +199,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
     PostgresChangePayload payload, {
     required bool inserted,
     required String expectedUserId,
+    required String expectedRequestId,
+    required String expectedConversationId,
   }) {
     if (!mounted ||
         _client.auth.currentUser?.id != expectedUserId ||
-        _sessionUserId != expectedUserId) return;
+        _sessionUserId != expectedUserId ||
+        widget.requestId != expectedRequestId ||
+        _subscribedConversationId != expectedConversationId) return;
     final row = Map<String, dynamic>.from(payload.newRecord);
     final messageId = row['id']?.toString();
     if (messageId == null || messageId.isEmpty) return;
@@ -258,8 +292,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
     return result;
   }
 
+  bool _loadContextIsCurrent(String userId, String requestId, int revision) =>
+      mounted &&
+      _client.auth.currentUser?.id == userId &&
+      _sessionUserId == userId &&
+      widget.requestId == requestId &&
+      _loadRevision == revision;
+
   Future<void> _load() async {
     final currentUser = _client.auth.currentUser;
+    final requestId = widget.requestId;
+    final revision = ++_loadRevision;
     if (currentUser == null) {
       final channel = _messageChannel;
       _messageChannel = null;
@@ -284,24 +327,24 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final conversation = await _client
           .from('conversations')
           .select('id')
-          .eq('request_id', widget.requestId)
+          .eq('request_id', requestId)
           .maybeSingle();
       if (conversation == null) {
         throw StateError('Conversation not available for this request.');
       }
-      if (!_isSameSignedInUser(currentUser.id)) return;
+      if (!_loadContextIsCurrent(currentUser.id, requestId, revision)) return;
       final id = conversation['id'].toString();
 
       // Start listening before the initial query so messages arriving during
       // loading are captured and can be merged with the fetched snapshot.
-      await _subscribeToMessages(id);
-      if (!_isSameSignedInUser(currentUser.id)) return;
+      await _subscribeToMessages(id, expectedRequestId: requestId);
+      if (!_loadContextIsCurrent(currentUser.id, requestId, revision)) return;
       final rows = await _client
           .from('messages')
           .select('id,sender_id,body,created_at,read_at')
           .eq('conversation_id', id)
           .order('created_at');
-      if (!_isSameSignedInUser(currentUser.id)) return;
+      if (!_loadContextIsCurrent(currentUser.id, requestId, revision)) return;
       final userId = currentUser.id;
       final unread = rows
           .where((row) => row['sender_id'] != userId && row['read_at'] == null)
@@ -313,7 +356,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
             .from('messages')
             .update({'read_at': readAt})
             .inFilter('id', unread);
-        if (!_isSameSignedInUser(currentUser.id)) return;
+        if (!_loadContextIsCurrent(currentUser.id, requestId, revision)) return;
         final unreadIds = unread.map((id) => id.toString()).toSet();
         for (final row in rows) {
           if (unreadIds.contains(row['id'].toString())) {
@@ -321,7 +364,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
           }
         }
       }
-      if (mounted) {
+      if (_loadContextIsCurrent(currentUser.id, requestId, revision)) {
         setState(() {
           _conversationId = id;
           _messages = _mergeMessages(
@@ -341,7 +384,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
         });
       }
     } catch (_) {
-      if (!_isSameSignedInUser(currentUser.id)) return;
+      if (!_loadContextIsCurrent(currentUser.id, requestId, revision)) return;
       if (mounted) setState(() {
         _loading = false;
         _error = _fr ? 'Conversation unavailable. Refresh and try again.' : 'المحادثة غير متاحة. حدّث الصفحة وحاول مجدداً.';
@@ -353,7 +396,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final text = _message.text.trim();
     final user = _client.auth.currentUser;
     final conversationId = _conversationId;
-    if (text.isEmpty || user == null || conversationId == null || _sending) return;
+    final requestId = widget.requestId;
+    if (text.isEmpty ||
+        user == null ||
+        user.id != _sessionUserId ||
+        conversationId == null ||
+        _sending) return;
     setState(() => _sending = true);
     try {
       await _client.from('messages').insert({
@@ -361,10 +409,19 @@ class _ConversationScreenState extends State<ConversationScreen> {
         'sender_id': user.id,
         'body': text,
       });
+      if (!mounted ||
+          _client.auth.currentUser?.id != user.id ||
+          _sessionUserId != user.id ||
+          widget.requestId != requestId ||
+          _conversationId != conversationId) return;
       _message.clear();
       await _load();
     } catch (_) {
-      if (mounted) {
+      if (mounted &&
+          _client.auth.currentUser?.id == user.id &&
+          _sessionUserId == user.id &&
+          widget.requestId == requestId &&
+          _conversationId == conversationId) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Message could not be sent.' : 'تعذّر إرسال الرسالة.'),
         ));
