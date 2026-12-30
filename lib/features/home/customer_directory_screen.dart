@@ -37,28 +37,45 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
   static const int _pageSize = 10;
   int _visibleCount = _pageSize;
   late Future<int> _unreadCountFuture;
+  late final StreamSubscription<AuthState> _authSubscription;
+  int _sessionRevision = 0;
+  String? _activeUserId;
 
   SupabaseClient get _client => Supabase.instance.client;
 
   Future<int> _loadUnreadCount() async {
     final user = _client.auth.currentUser;
+    final revision = _sessionRevision;
     if (user == null) return 0;
+    final userId = user.id;
     final response = await _client
         .from('notifications')
         .select('id')
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
         .isFilter('read_at', null)
         .count(CountOption.exact);
+    if (!mounted ||
+        revision != _sessionRevision ||
+        _client.auth.currentUser?.id != userId) return 0;
     return response.count;
   }
 
   @override
   void initState() {
     super.initState();
+    _activeUserId = _client.auth.currentUser?.id;
     _unreadCountFuture = _loadUnreadCount();
     _referencesFuture = _loadReferences();
     _artisansFuture = _loadArtisans();
     _search.addListener(_onSearchChanged);
+    _authSubscription = _client.auth.onAuthStateChange.listen((data) {
+      final nextUserId = data.session?.user.id;
+      if (nextUserId == _activeUserId) return;
+      _activeUserId = nextUserId;
+      _sessionRevision++;
+      if (!mounted) return;
+      setState(() => _unreadCountFuture = _loadUnreadCount());
+    });
   }
 
   void _onSearchChanged() {
@@ -74,6 +91,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
 
   @override
   void dispose() {
+    _authSubscription.cancel();
     _searchDebounce?.cancel();
     _search.dispose();
     super.dispose();
@@ -238,6 +256,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
               ),
             if (!widget.isGuest)
               FutureBuilder<int>(
+                key: ValueKey(_sessionRevision),
                 future: _unreadCountFuture,
                 builder: (context, snapshot) => Stack(
                   clipBehavior: Clip.none,
