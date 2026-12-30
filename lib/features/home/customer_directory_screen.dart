@@ -386,10 +386,9 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                       DropdownMenuItem<String>(value: null, child: Text(fr ? 'Toutes les wilayas' : 'كل الولايات')),
                       ...wilayas.asMap().entries.map((entry) {
                         final row = entry.value as Map<String, dynamic>;
-                        final number = entry.key + 1;
                         return DropdownMenuItem<String>(
                           value: row['id']?.toString(),
-                          child: Text('$number - ${_name(row, fr)}'),
+                          child: Text('${row['code'].toString().padLeft(2, '0')} ${_name(row, fr)}'),
                         );
                       }),
                     ],
