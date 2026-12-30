@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -17,16 +19,43 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
   String? _error;
   String _filter = 'open';
   String? _updatingId;
+  int _sessionRevision = 0;
+  int _loadRevision = 0;
+  String? _activeUserId;
+  late final StreamSubscription<AuthState> _authSubscription;
 
   bool get _fr => AppText.isFrench(context);
 
   @override
   void initState() {
     super.initState();
+    _activeUserId = _client.auth.currentUser?.id;
+    _authSubscription = _client.auth.onAuthStateChange.listen((data) {
+      final nextUserId = data.session?.user.id;
+      if (nextUserId == _activeUserId) return;
+      _activeUserId = nextUserId;
+      _sessionRevision++;
+      _loadRevision++;
+      if (!mounted) return;
+      setState(() {
+        _reports = [];
+        _loading = nextUserId != null;
+        _error = null;
+        _updatingId = null;
+      });
+      if (nextUserId != null) _load();
+    });
     _load();
   }
 
   Future<void> _load() async {
+    final userId = _client.auth.currentUser?.id;
+    final sessionRevision = _sessionRevision;
+    final revision = ++_loadRevision;
+    if (userId == null) {
+      if (mounted) setState(() { _reports = []; _loading = false; _error = null; });
+      return;
+    }
     setState(() { _loading = true; _error = null; });
     try {
       final rows = await _client
@@ -34,14 +63,20 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
           .select('id,reporter_id,target_user_id,target_message_id,target_request_id,reason,details,status,created_at')
           .order('created_at', ascending: false)
           .limit(100);
-      if (mounted) {
+      if (mounted &&
+          _client.auth.currentUser?.id == userId &&
+          sessionRevision == _sessionRevision &&
+          revision == _loadRevision) {
         setState(() {
           _reports = rows.cast<Map<String, dynamic>>();
           _loading = false;
         });
       }
     } catch (_) {
-      if (mounted) setState(() {
+      if (mounted &&
+          _client.auth.currentUser?.id == userId &&
+          sessionRevision == _sessionRevision &&
+          revision == _loadRevision) setState(() {
         _loading = false;
         _error = _fr ? 'Impossible de charger les signalements. Vérifiez vos droits.' : 'تعذّر تحميل البلاغات. تحقق من صلاحيات المشرف.';
       });
@@ -49,13 +84,16 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
   }
 
   Future<void> _setStatus(Map<String, dynamic> report, String status) async {
+    final userId = _client.auth.currentUser?.id;
+    final sessionRevision = _sessionRevision;
+    if (userId == null || report['id'] == null) return;
     final id = report['id'].toString();
     setState(() { _updatingId = id; _error = null; });
     try {
       final result = await _client.from('reports').update({
         'status': status,
         'resolved_by': status == 'resolved' || status == 'dismissed'
-            ? _client.auth.currentUser!.id
+            ? userId
             : null,
         'resolved_at': status == 'resolved' || status == 'dismissed'
             ? DateTime.now().toUtc().toIso8601String()
@@ -66,16 +104,25 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
       if (result.isEmpty) {
         throw StateError('Report was already updated by another moderator.');
       }
-      await _load();
+      if (mounted && _client.auth.currentUser?.id == userId && sessionRevision == _sessionRevision) await _load();
     } catch (_) {
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == userId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Mise à jour impossible.' : 'تعذّر تحديث البلاغ.'),
         ));
       }
     } finally {
-      if (mounted) setState(() => _updatingId = null);
+      if (mounted &&
+          _client.auth.currentUser?.id == userId &&
+          sessionRevision == _sessionRevision &&
+          _updatingId == id) setState(() => _updatingId = null);
     }
+  }
+
+  @override
+  void dispose() {
+    _authSubscription.cancel();
+    super.dispose();
   }
 
   String _shortId(dynamic value) {
