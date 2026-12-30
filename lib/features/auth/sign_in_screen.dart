@@ -149,6 +149,13 @@ class _SignInScreenState extends State<SignInScreen> {
       }
     } on AuthException catch (error) {
       if (mounted) setState(() { _message = _safeAuthMessage(error); _messageIsError = true; });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _message = _msg('تعذّر إرسال رابط الاستعادة. تحقق من اتصال الإنترنت وحاول مجدداً.', 'Impossible d’envoyer le lien de réinitialisation. Vérifiez Internet et réessayez.');
+          _messageIsError = true;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
