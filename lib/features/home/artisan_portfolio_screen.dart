@@ -143,6 +143,50 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
     }
   }
 
+  Widget _profileSetupNote(bool fr) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEAF1F8),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFD2DFED)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline_rounded, color: Color(0xFF193A63)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  fr ? 'Before adding photos' : 'ملاحظة قبل إضافة الصور',
+                  style: const TextStyle(
+                    color: Color(0xFF193A63),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  fr
+                      ? 'Complete your professional profile first: choose your specialty, wilaya and commune, enter your experience, then save. After that, return here to add your work photos.'
+                      : 'أكمل ملفك المهني أولاً: اختر تخصصك وولايتك وبلديتك، وأدخل سنوات خبرتك، ثم احفظ الملف. بعد ذلك ارجع إلى هنا لإضافة صور أعمالك.',
+                  style: const TextStyle(
+                    color: Color(0xFF34465A),
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _delete(Map<String, dynamic> item) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -206,27 +250,37 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
             if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
             final items = snapshot.data!;
             if (items.isEmpty) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(28),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.photo_library_outlined, size: 62, color: Color(0xFF193A63)),
-                    const SizedBox(height: 14),
-                    Text(fr ? 'Your portfolio is empty' : 'معرض أعمالك فارغ'),
-                    const SizedBox(height: 7),
-                    Text(
-                      fr ? 'Add photos of completed work to help customers trust your services.' : 'أضف صوراً لأعمالك المنجزة حتى يتعرّف الزبائن على جودة خدماتك.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.black54, height: 1.5),
-                    ),
-                  ]),
-                ),
+              return ListView(
+                padding: const EdgeInsets.only(bottom: 100),
+                children: [
+                  _profileSetupNote(fr),
+                  Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.photo_library_outlined, size: 62, color: Color(0xFF193A63)),
+                      const SizedBox(height: 14),
+                      Text(fr ? 'Your portfolio is empty' : 'معرض أعمالك فارغ'),
+                      const SizedBox(height: 7),
+                      Text(
+                        fr ? 'Add photos of completed work to help customers trust your services.' : 'أضف صوراً لأعمالك المنجزة حتى يتعرّف الزبائن على جودة خدماتك.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.black54, height: 1.5),
+                      ),
+                    ]),
+                  ),
+                ],
               );
-            }
+              /*            }
             return RefreshIndicator(
               onRefresh: () async => setState(() => _itemsFuture = _load()),
-              child: GridView.builder(
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 100),
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 100),
+                children: [
+                  _profileSetupNote(fr),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
                   crossAxisSpacing: 10,
@@ -286,7 +340,9 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
                       ],
                     ),
                   );
-                },
+                  },
+                  ),
+                ],
               ),
             );
           },
