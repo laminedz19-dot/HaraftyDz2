@@ -322,7 +322,7 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
           backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
           actions: [
-            if (!widget.isGuest)
+            if (!widget.isGuest && _client.auth.currentUser?.id != widget.artisanId)
               IconButton(
                 onPressed: _sending ? null : _reportArtisan,
                 tooltip: fr ? 'Report artisan' : 'الإبلاغ عن الحرفي',
