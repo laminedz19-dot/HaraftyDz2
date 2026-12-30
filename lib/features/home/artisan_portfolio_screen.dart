@@ -38,6 +38,41 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
         .order('created_at', ascending: false);
   }
 
+  Future<String?> _askCaption() async {
+    final controller = TextEditingController();
+    final caption = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_fr ? 'Describe this work' : 'أضف وصفاً لهذا العمل'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 4,
+          maxLength: 120,
+          decoration: InputDecoration(
+            hintText: _fr
+                ? 'Example: Before renovation / After renovation'
+                : 'مثال: قبل الترميم / بعد الترميم',
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(null),
+            child: Text(_fr ? 'Cancel' : 'إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: Text(_fr ? 'Continue' : 'متابعة'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return caption;
+  }
+
   Future<void> _addImage() async {
     if (_uploading) return;
     final user = _client.auth.currentUser;
@@ -60,6 +95,8 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
       return;
     }
     if (picked == null || !mounted) return;
+    final caption = await _askCaption();
+    if (caption == null || !mounted) return;
     setState(() => _uploading = true);
     String? uploadedPath;
     bool metadataSaved = false;
@@ -106,6 +143,7 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
         'artisan_id': user.id,
         'media_type': 'image',
         'storage_path': path,
+        'caption': caption.isEmpty ? null : caption,
       });
       metadataSaved = true;
       uploadedPath = null;
@@ -313,6 +351,32 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
                             ),
                           ),
                         ),
+                        if ((item['caption']?.toString() ?? '').trim().isNotEmpty)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              padding: const EdgeInsets.fromLTRB(9, 18, 9, 9),
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Colors.transparent, Colors.black87],
+                                ),
+                              ),
+                              child: Text(
+                                item['caption'].toString(),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ),
                         Positioned(
                           top: 5,
                           right: 5,
