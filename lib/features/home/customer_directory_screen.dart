@@ -104,7 +104,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
   Future<List<dynamic>> _loadReferences() async {
     final results = await Future.wait([
       _client.from('categories').select('id,name_ar,name_fr').eq('is_active', true).order('name_ar'),
-      _client.from('wilayas').select('id,code,name_ar,name_fr').eq('is_active', true).order('code', ascending: false),
+      _client.from('wilayas').select('id,code,name_ar,name_fr').eq('is_active', true).order('code', ascending: true),
     ]);
     return results;
   }
@@ -386,10 +386,9 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                       DropdownMenuItem<String>(value: null, child: Text(fr ? 'Toutes les wilayas' : 'كل الولايات')),
                       ...wilayas.asMap().entries.map((entry) {
                         final row = entry.value as Map<String, dynamic>;
-                        final number = entry.key + 1;
                         return DropdownMenuItem<String>(
                           value: row['id']?.toString(),
-                          child: Text('$number - ${_name(row, fr)}'),
+                          child: Text('${row['code'].toString().padLeft(2, '0')} ${_name(row, fr)}'),
                         );
                       }),
                     ],

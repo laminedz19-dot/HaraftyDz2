@@ -90,7 +90,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
       final userId = _client.auth.currentUser!.id;
       final results = await Future.wait([
         _client.from('categories').select('id,name_ar,name_fr').eq('is_active', true).order('name_ar'),
-        _client.from('wilayas').select('id,code,name_ar,name_fr').eq('is_active', true).order('code', ascending: false),
+        _client.from('wilayas').select('id,code,name_ar,name_fr').eq('is_active', true).order('code', ascending: true),
         _client.from('artisan_profiles').select('category_id,bio,experience_years,wilaya_id,commune_id,is_available,trial_started_at,trial_ends_at').eq('user_id', userId).maybeSingle(),
         _client.from('profiles').select('phone').eq('id', userId).maybeSingle(),
         _client.from('artisan_subscriptions')
@@ -378,7 +378,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                     value: _wilayaId,
                     isExpanded: true,
                     decoration: InputDecoration(labelText: fr ? 'Wilaya *' : 'الولاية *', border: const OutlineInputBorder()),
-                    items: _wilayas.asMap().entries.map((entry) => DropdownMenuItem(value: entry.value['id'].toString(), child: Text('${entry.key + 1} - ${_name(entry.value)}'))).toList(),
+                    items: _wilayas.asMap().entries.map((entry) => DropdownMenuItem(value: entry.value['id'].toString(), child: Text('${entry.value['code'].toString().padLeft(2, '0')} ${_name(entry.value)}'))).toList(),
                     onChanged: _selectWilaya,
                   ),
                   const SizedBox(height: 14),
