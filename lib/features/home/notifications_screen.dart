@@ -184,12 +184,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .order('id', ascending: false)
           .range(currentRows.length, currentRows.length + _pageSize - 1);
       if (!mounted || _client.auth.currentUser?.id != userId) return;
-      final existingIds = currentRows.map((row) => row['id'].toString()).toSet();
-      final uniqueNextRows = nextRows
-          .where((row) => !existingIds.contains(row['id'].toString()))
-          .toList();
+      // Re-read the complete loaded prefix instead of appending the page
+      // snapshot. A realtime INSERT may have shifted offset-based pages while
+      // this request was in flight; appending would then drop the new row or
+      // leave a gap/duplicate in the list.
+      final loadedCount = currentRows.length + nextRows.length;
+      final refreshedRows = loadedCount == 0
+          ? <dynamic>[]
+          : await _client
+              .from('notifications')
+              .select('id,title,body,kind,data,read_at,created_at')
+              .eq('user_id', userId)
+              .order('created_at', ascending: false)
+              .order('id', ascending: false)
+              .range(0, loadedCount - 1);
+      if (!mounted || _client.auth.currentUser?.id != userId) return;
       _hasMore = nextRows.length == _pageSize;
-      setState(() => _future = Future.value([...currentRows, ...uniqueNextRows]));
+      setState(() => _future = Future.value(refreshedRows));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
