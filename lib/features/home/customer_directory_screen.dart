@@ -104,7 +104,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
   Future<List<dynamic>> _loadReferences() async {
     final results = await Future.wait([
       _client.from('categories').select('id,name_ar,name_fr').eq('is_active', true).order('name_ar'),
-      _client.from('wilayas').select('id,code,name_ar,name_fr').eq('is_active', true).order('code', ascending: false),
+      _client.from('wilayas').select('id,code,name_ar,name_fr').eq('is_active', true).order('code', ascending: true),
     ]);
     return results;
   }
