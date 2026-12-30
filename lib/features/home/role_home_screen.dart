@@ -73,7 +73,7 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
             column: 'user_id',
-            value: user.id,
+            value: userId,
           ),
           callback: (_) => _refreshUnreadCount(),
         )
