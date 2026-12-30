@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -19,23 +21,51 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
   final _picker = ImagePicker();
   late Future<List<dynamic>> _itemsFuture;
   bool _uploading = false;
+  late final StreamSubscription<AuthState> _authSubscription;
+  int _sessionRevision = 0;
+  String? _activeUserId;
   bool get _fr => AppText.isFrench(context);
+
+  bool _isCurrentSession(String userId, int revision) =>
+      mounted &&
+      _sessionRevision == revision &&
+      _client.auth.currentUser?.id == userId;
 
   @override
   void initState() {
     super.initState();
-    _itemsFuture = _load();
+    _activeUserId = _client.auth.currentUser?.id;
+    _itemsFuture = _loadFor(_activeUserId, _sessionRevision);
+    _authSubscription = _client.auth.onAuthStateChange.listen((data) {
+      final nextUserId = data.session?.user.id;
+      if (nextUserId == _activeUserId) return;
+      _activeUserId = nextUserId;
+      final revision = ++_sessionRevision;
+      if (!mounted) return;
+      setState(() {
+        _uploading = false;
+        _itemsFuture = _loadFor(nextUserId, revision);
+      });
+    });
   }
 
-  Future<List<dynamic>> _load() async {
-    final user = _client.auth.currentUser;
-    if (user == null) return [];
-    return await _client
+  Future<List<dynamic>> _loadFor(String? userId, int revision) async {
+    if (userId == null) return [];
+    final rows = await _client
         .from('artisan_portfolio_items')
         .select('id,storage_path,caption,created_at')
-        .eq('artisan_id', user.id)
+        .eq('artisan_id', userId)
         .order('sort_order')
         .order('created_at', ascending: false);
+    if (!_isCurrentSession(userId, revision)) return [];
+    return rows;
+  }
+
+  @override
+  void dispose() {
+    _sessionRevision++;
+    _authSubscription.cancel();
+    super.dispose();
   }
 
   Future<String?> _askCaption() async {
@@ -77,6 +107,8 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
     if (_uploading) return;
     final user = _client.auth.currentUser;
     if (user == null) return;
+    final userId = user.id;
+    final revision = _sessionRevision;
     XFile? picked;
     try {
       picked = await _picker.pickImage(
@@ -94,14 +126,15 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
       }
       return;
     }
-    if (picked == null || !mounted) return;
+    if (picked == null || !_isCurrentSession(userId, revision)) return;
     final caption = await _askCaption();
-    if (caption == null || !mounted) return;
+    if (caption == null || !_isCurrentSession(userId, revision)) return;
     setState(() => _uploading = true);
     String? uploadedPath;
     bool metadataSaved = false;
     try {
       final bytes = await picked.readAsBytes();
+      if (!_isCurrentSession(userId, revision)) return;
       if (bytes.isEmpty) {
         throw StateError('empty_image');
       }
@@ -132,36 +165,38 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
       }
       final safeExtension = format.$1;
       final mime = format.$2;
-      final path = '${user.id}/portfolio_${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
+      final path = '$userId/portfolio_${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
       uploadedPath = path;
       await _client.storage.from('artisan-portfolio').uploadBinary(
             path,
             bytes,
             fileOptions: FileOptions(contentType: mime, upsert: false),
           );
+      if (!_isCurrentSession(userId, revision)) return;
       await _client.from('artisan_portfolio_items').insert({
-        'artisan_id': user.id,
+        'artisan_id': userId,
         'media_type': 'image',
         'storage_path': path,
         'caption': caption.isEmpty ? null : caption,
       });
       metadataSaved = true;
       uploadedPath = null;
-      if (mounted) {
-        setState(() => _itemsFuture = _load());
+      if (_isCurrentSession(userId, revision)) {
+        setState(() => _itemsFuture = _loadFor(userId, revision));
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Photo added to your portfolio.' : 'تمت إضافة الصورة إلى معرض أعمالك.'),
         ));
       }
     } catch (error) {
-      if (uploadedPath != null && !metadataSaved) {
+      if (uploadedPath != null && !metadataSaved &&
+          _isCurrentSession(userId, revision)) {
         try {
           await _client.storage.from('artisan-portfolio').remove([uploadedPath]);
         } catch (_) {
           // Preserve the original upload error; a later storage cleanup can remove the orphan.
         }
       }
-      if (mounted) {
+      if (_isCurrentSession(userId, revision)) {
         final errorText = error.toString();
         final message = errorText.contains('image_too_large')
             ? (_fr ? 'Choose an image smaller than 15 MB.' : 'اختر صورة حجمها أقل من 15 ميغابايت.')
@@ -178,7 +213,9 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
         ));
       }
     } finally {
-      if (mounted) setState(() => _uploading = false);
+      if (_isCurrentSession(userId, revision)) {
+        setState(() => _uploading = false);
+      }
     }
   }
 
@@ -219,6 +256,9 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
   }
 
   Future<void> _delete(Map<String, dynamic> item) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return;
+    final revision = _sessionRevision;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -230,14 +270,21 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !_isCurrentSession(userId, revision)) return;
     try {
       final path = item['storage_path'].toString();
-      await _client.from('artisan_portfolio_items').delete().eq('id', item['id']);
+      await _client
+          .from('artisan_portfolio_items')
+          .delete()
+          .eq('id', item['id'])
+          .eq('artisan_id', userId);
+      if (!_isCurrentSession(userId, revision)) return;
       await _client.storage.from('artisan-portfolio').remove([path]);
-      if (mounted) setState(() => _itemsFuture = _load());
+      if (_isCurrentSession(userId, revision)) {
+        setState(() => _itemsFuture = _loadFor(userId, revision));
+      }
     } catch (_) {
-      if (mounted) {
+      if (_isCurrentSession(userId, revision)) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Could not remove this photo.' : 'تعذّر حذف الصورة.'),
         ));
@@ -265,6 +312,7 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
         ),
 
         body: FutureBuilder<List<dynamic>>(
+          key: ValueKey(_sessionRevision),
           future: _itemsFuture,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
@@ -295,7 +343,13 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
               );
             }
             return RefreshIndicator(
-              onRefresh: () async => setState(() => _itemsFuture = _load()),
+              onRefresh: () async {
+                final userId = _client.auth.currentUser?.id;
+                final revision = _sessionRevision;
+                if (userId == null) return;
+                setState(() => _itemsFuture = _loadFor(userId, revision));
+                await _itemsFuture;
+              },
               child: ListView(
                 padding: const EdgeInsets.only(bottom: 100),
                 children: [
