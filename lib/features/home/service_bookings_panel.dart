@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -30,6 +32,9 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
   bool _busy = false;
   String? _error;
   int _loadRevision = 0;
+  int _sessionRevision = 0;
+  String? _activeUserId;
+  late final StreamSubscription<AuthState> _authSubscription;
 
   bool get _fr => AppText.isFrench(context);
   bool get _canRequest => !widget.isArtisan &&
@@ -39,6 +44,22 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
   @override
   void initState() {
     super.initState();
+    _activeUserId = _client.auth.currentUser?.id;
+    _authSubscription = _client.auth.onAuthStateChange.listen((data) {
+      final nextUserId = data.session?.user.id;
+      if (nextUserId == _activeUserId) return;
+      _activeUserId = nextUserId;
+      _sessionRevision++;
+      _loadRevision++;
+      if (!mounted) return;
+      setState(() {
+        _bookings = [];
+        _loading = true;
+        _busy = false;
+        _error = null;
+      });
+      _load();
+    });
     _load();
   }
 
@@ -55,6 +76,7 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
 
   Future<void> _load() async {
     final userId = _client.auth.currentUser?.id;
+    final sessionRevision = _sessionRevision;
     final requestId = widget.requestId;
     final revision = ++_loadRevision;
     if (userId == null) {
@@ -76,6 +98,7 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
           .order('starts_at');
       if (!mounted ||
           _client.auth.currentUser?.id != userId ||
+          sessionRevision != _sessionRevision ||
           widget.requestId != requestId ||
           revision != _loadRevision) return;
       setState(() {
@@ -85,6 +108,7 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
     } catch (_) {
       if (!mounted ||
           _client.auth.currentUser?.id != userId ||
+          sessionRevision != _sessionRevision ||
           widget.requestId != requestId ||
           revision != _loadRevision) return;
       setState(() {
@@ -237,6 +261,12 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  @override
+  void dispose() {
+    _authSubscription.cancel();
+    super.dispose();
   }
 
   @override
