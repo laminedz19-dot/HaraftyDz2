@@ -201,15 +201,36 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
     }
     setState(() { _saving = true; _error = null; _notice = null; });
     try {
-      await _client.from('artisan_profiles').upsert({
-        'user_id': _client.auth.currentUser!.id,
+      final userId = _client.auth.currentUser!.id;
+      final editableProfile = {
         'category_id': _categoryId,
         'bio': _bio.text.trim().isEmpty ? null : _bio.text.trim(),
         'experience_years': years,
         'wilaya_id': _wilayaId,
         'commune_id': _communeId,
         'is_available': _available,
-      }, onConflict: 'user_id');
+      };
+
+      // Do not use upsert here: user_id is intentionally immutable after
+      // INSERT by the database column grants. Insert the first profile, then
+      // update only editable columns on subsequent saves.
+      final existingProfile = await _client
+          .from('artisan_profiles')
+          .select('user_id')
+          .eq('user_id', userId)
+          .maybeSingle();
+
+      if (existingProfile == null) {
+        await _client.from('artisan_profiles').insert({
+          'user_id': userId,
+          ...editableProfile,
+        });
+      } else {
+        await _client
+            .from('artisan_profiles')
+            .update(editableProfile)
+            .eq('user_id', userId);
+      }
       final trial = await _client
           .from('artisan_profiles')
           .select('trial_started_at,trial_ends_at')
@@ -223,8 +244,12 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         });
         widget.onArtisanActivated?.call();
       }
-    } catch (_) {
-      if (mounted) setState(() => _error = _fr ? 'Enregistrement impossible. Vérifiez les champs et réessayez.' : 'تعذّر حفظ الملف. تحقق من المعلومات ثم أعد المحاولة.');
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = _fr
+            ? 'Enregistrement impossible. Details: $error'
+            : 'تعذّر حفظ الملف. تفاصيل الخطأ: $error');
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
