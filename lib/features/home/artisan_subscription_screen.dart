@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_text.dart';
+import '../../core/widgets/sticky_bottom_action.dart';
 
 class ArtisanSubscriptionScreen extends StatefulWidget {
   const ArtisanSubscriptionScreen({super.key});
@@ -265,6 +266,15 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
           backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
         ),
+        bottomNavigationBar: _loading
+            ? null
+            : StickyBottomAction(
+                label: fr ? 'Submit activation request' : 'إرسال طلب التفعيل',
+                icon: Icons.lock_open_rounded,
+                loading: _submitting,
+                enabled: !_hasPending && _plans.isNotEmpty && _paymentMethods.isNotEmpty,
+                onPressed: _submit,
+              ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : RefreshIndicator(
@@ -393,18 +403,6 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
                       icon: const Icon(Icons.attach_file_rounded),
                       label: Text(_receipt?.name ??
                           (fr ? 'Attach payment receipt image *' : 'إرفاق صورة وصل الدفع *')),
-                    ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      height: 50,
-                      child: FilledButton.icon(
-                        onPressed: _submitting || _hasPending || _plans.isEmpty || _paymentMethods.isEmpty ? null : _submit,
-                        icon: _submitting
-                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                            : const Icon(Icons.lock_open_rounded),
-                        label: Text(fr ? 'Submit activation request' : 'إرسال طلب التفعيل'),
-                        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF193A63)),
-                      ),
                     ),
                     const SizedBox(height: 24),
                     Text(fr ? 'Recent requests' : 'طلبات الاشتراك السابقة', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
