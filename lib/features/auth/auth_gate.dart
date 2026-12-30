@@ -33,7 +33,14 @@ class _AuthGateState extends State<AuthGate> {
     _authSubscription = _client.auth.onAuthStateChange.listen((state) {
       if (!mounted) return;
       setState(() {
-        _passwordRecovery = state.event == AuthChangeEvent.passwordRecovery;
+        // Keep the recovery screen mounted while Supabase emits userUpdated
+        // after a successful password change. Leave recovery only on sign-out;
+        // PasswordRecoveryScreen also completes the flow explicitly.
+        if (state.event == AuthChangeEvent.passwordRecovery) {
+          _passwordRecovery = true;
+        } else if (state.event == AuthChangeEvent.signedOut) {
+          _passwordRecovery = false;
+        }
         _authRevision++;
       });
     });
