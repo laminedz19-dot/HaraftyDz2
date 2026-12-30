@@ -85,7 +85,8 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
     } catch (_) {
       if (!mounted ||
           _client.auth.currentUser?.id != userId ||
-          widget.requestId != requestId) return;
+          widget.requestId != requestId ||
+          revision != _loadRevision) return;
       setState(() {
         _loading = false;
         _error = _fr
