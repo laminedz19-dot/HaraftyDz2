@@ -84,6 +84,13 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
     return id.length > 8 ? '${id.substring(0, 8)}…' : id;
   }
 
+  String _reason(String value) {
+    if (value == 'artisan_profile') {
+      return _fr ? 'Artisan profile report' : 'بلاغ عن الملف المهني للحرفي';
+    }
+    return value;
+  }
+
   String _status(String value) {
     if (_fr) {
       switch (value) {
@@ -179,7 +186,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
                                         if (dateLabel.isNotEmpty)
                                           Text(dateLabel, style: const TextStyle(fontSize: 12, color: Colors.black54)),
                                         const SizedBox(height: 8),
-                                        Text(report['reason'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                                        Text(_reason(report['reason']?.toString() ?? ''), style: const TextStyle(fontWeight: FontWeight.w600)),
                                         if ((report['details']?.toString() ?? '').trim().isNotEmpty) ...[
                                           const SizedBox(height: 6),
                                           Text(report['details'].toString(), style: const TextStyle(height: 1.45)),
