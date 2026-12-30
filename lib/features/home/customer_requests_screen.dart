@@ -22,6 +22,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
   late Future<List<dynamic>> _requestsFuture;
   StreamSubscription<AuthState>? _authSubscription;
   String? _sessionUserId;
+  int _loadRevision = 0;
   bool get _fr => AppText.isFrench(context);
 
   String _shortId(dynamic value) {
@@ -52,14 +53,21 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
   Future<List<dynamic>> _load() =>
       _loadForUser(_client.auth.currentUser?.id);
 
+  bool _sessionContextIsCurrent(String userId, int revision) =>
+      mounted &&
+      _client.auth.currentUser?.id == userId &&
+      _sessionUserId == userId &&
+      _loadRevision == revision;
+
   Future<List<dynamic>> _loadForUser(String? userId) async {
+    final revision = ++_loadRevision;
     if (userId == null) return [];
     final rows = await _client
         .from('service_requests')
         .select('id,artisan_id,description,status,proposed_at,created_at,reviews(id,rating,body)')
         .eq('customer_id', userId)
         .order('created_at', ascending: false);
-    if (_client.auth.currentUser?.id != userId) return [];
+    if (!_sessionContextIsCurrent(userId, revision)) return [];
     return rows;
   }
 
@@ -115,7 +123,8 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
 
   Future<void> _cancelRequest(Map<String, dynamic> request) async {
     final user = _client.auth.currentUser;
-    if (user == null) return;
+    if (user == null || user.id != _sessionUserId) return;
+    final revision = _loadRevision;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -135,7 +144,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
         ],
       ),
     );
-    if (confirmed != true || !mounted || _client.auth.currentUser?.id != user.id) return;
+    if (confirmed != true || !_sessionContextIsCurrent(user.id, revision)) return;
     try {
       final updated = await _client
           .from('service_requests')
@@ -144,7 +153,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
           .eq('customer_id', user.id)
           .eq('status', 'pending')
           .select('id');
-      if (!mounted || _client.auth.currentUser?.id != user.id) return;
+      if (!_sessionContextIsCurrent(user.id, revision)) return;
       if (updated.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr
@@ -158,7 +167,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
       }
       setState(() => _requestsFuture = _load());
     } catch (_) {
-      if (!mounted || _client.auth.currentUser?.id != user.id) return;
+      if (!_sessionContextIsCurrent(user.id, revision)) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(_fr
             ? 'Cancellation is not available for this request.'
@@ -169,7 +178,8 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
 
   Future<void> _writeReview(Map<String, dynamic> request) async {
     final user = _client.auth.currentUser;
-    if (user == null) return;
+    if (user == null || user.id != _sessionUserId) return;
+    final revision = _loadRevision;
     var rating = 5;
     final body = TextEditingController();
     final submitted = await showDialog<bool>(
@@ -215,7 +225,7 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
     );
     if (submitted == true) {
       try {
-        if (!mounted || _client.auth.currentUser?.id != user.id) {
+        if (!_sessionContextIsCurrent(user.id, revision)) {
           body.dispose();
           return;
         }
@@ -226,14 +236,14 @@ class _CustomerRequestsScreenState extends State<CustomerRequestsScreen> {
           'rating': rating,
           'body': body.text.trim().isEmpty ? null : body.text.trim(),
         });
-        if (mounted && _client.auth.currentUser?.id == user.id) {
+        if (_sessionContextIsCurrent(user.id, revision)) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(_fr ? 'Thank you for your review.' : 'شكراً لك، تم إرسال تقييمك.'),
           ));
           setState(() => _requestsFuture = _load());
         }
       } catch (_) {
-        if (mounted && _client.auth.currentUser?.id == user.id) {
+        if (_sessionContextIsCurrent(user.id, revision)) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(_fr ? 'Could not submit the review. It may already exist.' : 'تعذّر إرسال التقييم، ربما سبق تقييم هذا الطلب.'),
           ));
