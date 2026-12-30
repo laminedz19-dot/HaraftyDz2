@@ -433,15 +433,46 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                                   ),
                                 ),
                               ),
-                              child: Image.network(
-                                url,
-                                width: 190,
-                                height: 150,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const SizedBox(
-                                  width: 190,
-                                  child: ColoredBox(color: Color(0xFFEAF1F8), child: Icon(Icons.broken_image_outlined)),
-                                ),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Image.network(
+                                    url,
+                                    width: 190,
+                                    height: 150,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const SizedBox(
+                                      width: 190,
+                                      child: ColoredBox(color: Color(0xFFEAF1F8), child: Icon(Icons.broken_image_outlined)),
+                                    ),
+                                  ),
+                                  if ((photo['caption']?.toString() ?? '').trim().isNotEmpty)
+                                    Positioned(
+                                      left: 0,
+                                      right: 0,
+                                      bottom: 0,
+                                      child: Container(
+                                        padding: const EdgeInsets.fromLTRB(8, 14, 8, 7),
+                                        decoration: const BoxDecoration(
+                                          gradient: LinearGradient(
+                                            begin: Alignment.topCenter,
+                                            end: Alignment.bottomCenter,
+                                            colors: [Colors.transparent, Colors.black87],
+                                          ),
+                                        ),
+                                        child: Text(
+                                          photo['caption'].toString(),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                           );
