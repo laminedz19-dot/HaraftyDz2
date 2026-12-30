@@ -29,6 +29,7 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
   bool _loading = true;
   bool _busy = false;
   String? _error;
+  int _loadRevision = 0;
 
   bool get _fr => AppText.isFrench(context);
   bool get _canRequest => !widget.isArtisan &&
@@ -55,6 +56,7 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
   Future<void> _load() async {
     final userId = _client.auth.currentUser?.id;
     final requestId = widget.requestId;
+    final revision = ++_loadRevision;
     if (userId == null) {
       if (mounted) {
         setState(() {
@@ -69,12 +71,13 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
     try {
       final rows = await _client
           .from('service_bookings')
-          .select('id,customer_id,artisan_id,starts_at,ends_at,status,expires_at,created_at')
+          .select('id,request_id,customer_id,artisan_id,starts_at,ends_at,status,expires_at,created_at')
           .eq('request_id', requestId)
           .order('starts_at');
       if (!mounted ||
           _client.auth.currentUser?.id != userId ||
-          widget.requestId != requestId) return;
+          widget.requestId != requestId ||
+          revision != _loadRevision) return;
       setState(() {
         _bookings = rows.cast<Map<String, dynamic>>();
         _loading = false;
@@ -125,7 +128,9 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
 
   Future<void> _requestBooking() async {
     final user = _client.auth.currentUser;
-    if (user == null || !_canRequest || _busy) return;
+    final requestId = widget.requestId;
+    final artisanId = widget.artisanId;
+    if (user == null || !_canRequest || artisanId == null || _busy) return;
     final now = DateTime.now();
     final tomorrow = DateTime(now.year, now.month, now.day + 1);
     final date = await showDatePicker(
@@ -135,14 +140,14 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
       lastDate: DateTime(now.year + 1, now.month, now.day),
       helpText: _fr ? 'Choose appointment day' : 'اختر يوم الموعد',
     );
-    if (date == null || !mounted || _client.auth.currentUser?.id != user.id) return;
+    if (date == null || !_bookingContextIsCurrent(user.id, requestId, artisanId)) return;
 
     final start = await showTimePicker(
       context: context,
       initialTime: const TimeOfDay(hour: 9, minute: 0),
       helpText: _fr ? 'Appointment start' : 'وقت بداية الموعد',
     );
-    if (start == null || !mounted || _client.auth.currentUser?.id != user.id) return;
+    if (start == null || !_bookingContextIsCurrent(user.id, requestId, artisanId)) return;
 
     final suggestedEnd = DateTime(date.year, date.month, date.day, start.hour + 1, start.minute);
     final end = await showTimePicker(
@@ -152,7 +157,7 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
           : TimeOfDay(hour: suggestedEnd.hour, minute: suggestedEnd.minute),
       helpText: _fr ? 'Appointment end' : 'وقت نهاية الموعد',
     );
-    if (end == null || !mounted || _client.auth.currentUser?.id != user.id) return;
+    if (end == null || !_bookingContextIsCurrent(user.id, requestId, artisanId)) return;
 
     final startAt = DateTime(date.year, date.month, date.day, start.hour, start.minute);
     final endAt = DateTime(date.year, date.month, date.day, end.hour, end.minute);
@@ -165,17 +170,18 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
       return;
     }
 
+    if (!_bookingContextIsCurrent(user.id, requestId, artisanId)) return;
     setState(() => _busy = true);
     try {
       await _client.from('service_bookings').insert({
-        'request_id': widget.requestId,
+        'request_id': requestId,
         'customer_id': user.id,
-        'artisan_id': widget.artisanId,
+        'artisan_id': artisanId,
         'starts_at': startAt.toUtc().toIso8601String(),
         'ends_at': endAt.toUtc().toIso8601String(),
         'status': 'pending',
       });
-      if (mounted && _client.auth.currentUser?.id == user.id) {
+      if (_bookingContextIsCurrent(user.id, requestId, artisanId)) {
         await _load();
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr
@@ -184,7 +190,7 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
         ));
       }
     } catch (_) {
-      if (mounted && _client.auth.currentUser?.id == user.id) {
+      if (_bookingContextIsCurrent(user.id, requestId, artisanId)) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr
               ? 'Could not request this time. Check the artisan hours or choose another time.'
@@ -197,20 +203,29 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
     }
   }
 
+  bool _bookingContextIsCurrent(String userId, String requestId, String artisanId) =>
+      mounted &&
+      _client.auth.currentUser?.id == userId &&
+      widget.requestId == requestId &&
+      widget.artisanId == artisanId &&
+      _canRequest;
+
   Future<void> _changeStatus(Map<String, dynamic> booking, String status) async {
     final user = _client.auth.currentUser;
-    if (user == null || _busy) return;
+    final requestId = widget.requestId;
+    if (user == null || _busy || booking['request_id']?.toString() != requestId) return;
     setState(() => _busy = true);
     try {
       final rows = await _client.from('service_bookings')
           .update({'status': status})
           .eq('id', booking['id'])
+          .eq('request_id', requestId)
           .eq('status', booking['status'])
           .select('id');
       if (rows.isEmpty) throw StateError('Booking status has changed.');
-      if (mounted && _client.auth.currentUser?.id == user.id) await _load();
+      if (mounted && _client.auth.currentUser?.id == user.id && widget.requestId == requestId) await _load();
     } catch (_) {
-      if (mounted && _client.auth.currentUser?.id == user.id) {
+      if (mounted && _client.auth.currentUser?.id == user.id && widget.requestId == requestId) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr
               ? 'The booking could not be updated. Refresh and try again.'
