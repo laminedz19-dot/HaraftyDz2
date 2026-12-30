@@ -185,19 +185,42 @@ class _RoleHomeScreenState extends State<RoleHomeScreen> {
                 ],
               ),
             ),
-            TextButton(
-              onPressed: () => widget.onLocaleChanged(
-                fr ? const Locale('ar') : const Locale('fr'),
-              ),
-              child: Text(
-                fr ? 'العربية' : 'Français',
-                style: const TextStyle(color: Colors.white),
-              ),
-            ),
-            IconButton(
-              tooltip: fr ? 'Déconnexion' : 'تسجيل الخروج',
-              onPressed: () => Supabase.instance.client.auth.signOut(),
-              icon: const Icon(Icons.logout_rounded),
+            PopupMenuButton<int>(
+              tooltip: fr ? 'Menu' : 'القائمة',
+              icon: const Icon(Icons.more_vert_rounded),
+              onSelected: (value) {
+                if (value == 1) {
+                  widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr'));
+                } else if (value == 2) {
+                  Supabase.instance.client.auth.signOut();
+                }
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem<int>(
+                  value: 1,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.language_rounded, size: 20),
+                      const SizedBox(width: 12),
+                      Text(fr ? 'Changer la langue · العربية' : 'تغيير اللغة · Français'),
+                    ],
+                  ),
+                ),
+                const PopupMenuDivider(),
+                PopupMenuItem<int>(
+                  value: 2,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.logout_rounded, size: 20, color: Color(0xFFB3261E)),
+                      const SizedBox(width: 12),
+                      Text(
+                        fr ? 'Déconnexion' : 'تسجيل الخروج',
+                        style: const TextStyle(color: Color(0xFFB3261E)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -378,22 +401,38 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(17),
-          border: Border.all(color: const Color(0xFFDCE3ED)),
+          borderRadius: BorderRadius.circular(19),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+          boxShadow: const [
+            BoxShadow(color: Color(0x080F2744), blurRadius: 14, offset: Offset(0, 5)),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Icon(icon, color: const Color(0xFF193A63), size: 25),
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: const Color(0xFF193A63).withValues(alpha: .08),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(icon, color: const Color(0xFF193A63), size: 22),
+            ),
             Text(
               value.toString(),
-              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold, color: Color(0xFF193A63)),
+              style: const TextStyle(fontSize: 27, height: 1, fontWeight: FontWeight.w800, color: Color(0xFF193A63)),
             ),
-            Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, height: 1.35, fontWeight: FontWeight.w600, color: Color(0xFF536274)),
+            ),
           ],
         ),
       );
