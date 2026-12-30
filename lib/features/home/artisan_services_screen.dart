@@ -66,6 +66,8 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
   }
 
   Future<void> _openEditor([Map<String, dynamic>? service]) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return;
     final title = TextEditingController(text: service?['title']?.toString() ?? '');
     final description = TextEditingController(text: service?['description']?.toString() ?? '');
     final min = TextEditingController(text: service?['price_min']?.toString() ?? '');
@@ -96,6 +98,10 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
                 FilledButton(
                   onPressed: () async {
                     if (!formKey.currentState!.validate()) return;
+                    if (_client.auth.currentUser?.id != userId) {
+                      if (sheetContext.mounted) Navigator.pop(sheetContext);
+                      return;
+                    }
                     final low = double.tryParse(min.text.trim().replaceAll(',', '.'));
                     final high = double.tryParse(max.text.trim().replaceAll(',', '.'));
                     if (low != null && high != null && high < low) {
@@ -104,7 +110,7 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
                     }
                     try {
                       final payload = {
-                        'artisan_id': _client.auth.currentUser!.id,
+                        'artisan_id': userId,
                         'title': title.text.trim(),
                         'description': description.text.trim().isEmpty ? null : description.text.trim(),
                         'price_min': low,
@@ -113,12 +119,14 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
                       if (service == null) {
                         await _client.from('artisan_services').insert(payload);
                       } else {
-                        await _client.from('artisan_services').update(payload).eq('id', service['id']);
+                        await _client.from('artisan_services').update(payload).eq('id', service['id']).eq('artisan_id', userId);
                       }
                       if (sheetContext.mounted) Navigator.pop(sheetContext);
-                      await _load();
+                      if (mounted && _client.auth.currentUser?.id == userId) {
+                        await _load();
+                      }
                     } catch (_) {
-                      if (sheetContext.mounted) {
+                      if (sheetContext.mounted && _client.auth.currentUser?.id == userId) {
                         ScaffoldMessenger.of(sheetContext).showSnackBar(SnackBar(content: Text(_fr ? 'Enregistrement impossible.' : 'تعذّر حفظ الخدمة. حاول مجدداً.')));
                       }
                     }
