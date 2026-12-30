@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/sticky_bottom_action.dart';
 
 import '../../core/app_text.dart';
 
@@ -178,13 +179,7 @@ class _ArtisanAvailabilityScreenState extends State<ArtisanAvailabilityScreen> {
             IconButton(onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh)),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _saving ? null : _addSlot,
-          backgroundColor: const Color(0xFF193A63),
-          foregroundColor: Colors.white,
-          icon: const Icon(Icons.add),
-          label: Text(fr ? 'Add hours' : 'إضافة فترة'),
-        ),
+
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : RefreshIndicator(
@@ -237,6 +232,14 @@ class _ArtisanAvailabilityScreenState extends State<ArtisanAvailabilityScreen> {
                       ),
                   ],
                 ),
+              ),
+        bottomNavigationBar: _loading
+            ? null
+            : StickyBottomAction(
+                label: fr ? 'Add working hours' : 'إضافة فترة عمل',
+                icon: Icons.add,
+                loading: _saving,
+                onPressed: _addSlot,
               ),
       ),
     );
