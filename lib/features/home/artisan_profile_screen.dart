@@ -8,6 +8,7 @@ import 'artisan_requests_screen.dart';
 import 'artisan_subscription_screen.dart';
 import 'notifications_screen.dart';
 import 'artisan_portfolio_screen.dart';
+import 'artisan_details_screen.dart';
 import 'artisan_availability_screen.dart';
 
 class ArtisanProfileScreen extends StatefulWidget {
@@ -49,6 +50,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
   bool _saving = false;
   String? _error;
   String? _notice;
+  String? _phone;
 
   bool get _fr => AppText.isFrench(context);
   late Future<int> _unreadCountFuture;
@@ -89,6 +91,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         _client.from('categories').select('id,name_ar,name_fr').eq('is_active', true).order('name_ar'),
         _client.from('wilayas').select('id,code,name_ar,name_fr').eq('is_active', true).order('code', ascending: false),
         _client.from('artisan_profiles').select('category_id,bio,experience_years,wilaya_id,commune_id,is_available,trial_started_at,trial_ends_at').eq('user_id', userId).maybeSingle(),
+        _client.from('profiles').select('phone').eq('id', userId).maybeSingle(),
         _client.from('artisan_subscriptions')
             .select('ends_at')
             .eq('artisan_id', userId)
@@ -103,6 +106,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         _client.from('service_requests').count(CountOption.exact).eq('artisan_id', userId).eq('status', 'completed'),
       ]);
       final profile = results[2] as Map<String, dynamic>?;
+      final contact = results[3] as Map<String, dynamic>?;
       final activeSubscriptions = results[3] as List;
       final totalRequests = results[4] as int;
       final pendingRequests = results[5] as int;
@@ -119,6 +123,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
       if (!mounted) return;
       setState(() {
         _categories = categories;
+        _phone = contact?['phone']?.toString();
         _wilayas = wilayas;
         _communes = communes;
         _categoryId = profile?['category_id']?.toString();
@@ -144,6 +149,28 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         _error = _fr ? 'Impossible de charger votre profil. Vérifiez votre connexion et réessayez.' : 'تعذّر تحميل ملفك المهني. تحقق من الاتصال ثم أعد المحاولة.';
       });
     }
+  }
+
+  Future<void> _openMyPublicProfile() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return;
+    final category = _categories.where((row) => row['id'].toString() == _categoryId).toList();
+    final wilaya = _wilayas.where((row) => row['id'].toString() == _wilayaId).toList();
+    final commune = _communes.where((row) => row['id'].toString() == _communeId).toList();
+    final location = [
+      if (commune.isNotEmpty) _name(commune.first),
+      if (wilaya.isNotEmpty) _name(wilaya.first),
+    ].join('، ');
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ArtisanDetailsScreen(
+        artisanId: userId,
+        artisanName: widget.displayName,
+        categoryName: category.isEmpty ? '' : _name(category.first),
+        location: location,
+        artisanPhone: _phone,
+        onLocaleChanged: widget.onLocaleChanged,
+      ),
+    ));
   }
 
   Future<void> _selectWilaya(String? value) async {
@@ -380,6 +407,12 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                     )),
                     icon: const Icon(Icons.inbox_outlined),
                     label: Text(fr ? 'Demandes reçues' : 'الطلبات الواردة'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _openMyPublicProfile,
+                    icon: const Icon(Icons.person_outline_rounded),
+                    label: Text(fr ? 'View my public profile' : 'ملفي'),
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
