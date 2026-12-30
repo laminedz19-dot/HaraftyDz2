@@ -26,6 +26,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   RealtimeChannel? _notificationChannel;
   StreamSubscription<AuthState>? _authSubscription;
   String? _sessionUserId;
+  int _loadRevision = 0;
   bool get _fr => AppText.isFrench(context);
 
   @override
@@ -52,11 +53,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     super.dispose();
   }
 
+  bool _sessionContextIsCurrent(String userId, int revision) =>
+      mounted &&
+      _client.auth.currentUser?.id == userId &&
+      _sessionUserId == userId &&
+      _loadRevision == revision;
+
   Future<void> _handleSessionChanged(String? userId) async {
+    ++_loadRevision;
     final oldChannel = _notificationChannel;
     _notificationChannel = null;
     if (oldChannel != null) await _client.removeChannel(oldChannel);
-    if (!mounted || _client.auth.currentUser?.id != userId) return;
+    if (!mounted ||
+        _client.auth.currentUser?.id != userId ||
+        _sessionUserId != userId) return;
     setState(() {
       _hasMore = userId != null;
       _loadingMore = false;
@@ -110,13 +120,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (!mounted || userId == null || userId != _sessionUserId) return;
+    final revision = _loadRevision;
     final row = Map<String, dynamic>.from(payload.newRecord);
     final notificationId = row['id']?.toString();
     if (notificationId == null || notificationId.isEmpty) return;
 
     try {
       final currentRows = await _future;
-      if (!mounted || _client.auth.currentUser?.id != userId) return;
+      if (!_sessionContextIsCurrent(userId, revision)) return;
       final index = currentRows.indexWhere(
         (item) => item['id'].toString() == notificationId,
       );
@@ -134,7 +145,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             .order('created_at', ascending: false)
             .order('id', ascending: false)
             .range(0, visibleCount - 1);
-        if (!mounted || _client.auth.currentUser?.id != userId) return;
+        if (!_sessionContextIsCurrent(userId, revision)) return;
         _hasMore = refreshedRows.length == visibleCount;
         setState(() => _future = Future.value(refreshedRows));
       } else if (index != -1) {
@@ -151,6 +162,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       _loadForUser(_client.auth.currentUser?.id);
 
   Future<List<dynamic>> _loadForUser(String? userId) async {
+    final revision = ++_loadRevision;
     if (userId == null) {
       _hasMore = false;
       return [];
@@ -162,20 +174,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         .order('created_at', ascending: false)
         .order('id', ascending: false)
         .range(0, _pageSize - 1);
-    if (_client.auth.currentUser?.id != userId) return [];
+    if (!_sessionContextIsCurrent(userId, revision)) return [];
     _hasMore = rows.length == _pageSize;
     return rows;
   }
 
   Future<void> _loadMore() async {
     if (_loadingMore || !_hasMore) return;
+    final user = _client.auth.currentUser;
+    if (user == null || user.id != _sessionUserId) return;
+    final userId = user.id;
+    final revision = _loadRevision;
     setState(() => _loadingMore = true);
     try {
-      final user = _client.auth.currentUser;
-      if (user == null || user.id != _sessionUserId) return;
-      final userId = user.id;
       final currentRows = await _future;
-      if (!mounted || _client.auth.currentUser?.id != userId) return;
+      if (!_sessionContextIsCurrent(userId, revision)) return;
       final nextRows = await _client
           .from('notifications')
           .select('id,title,body,kind,data,read_at,created_at')
@@ -183,7 +196,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           .order('created_at', ascending: false)
           .order('id', ascending: false)
           .range(currentRows.length, currentRows.length + _pageSize - 1);
-      if (!mounted || _client.auth.currentUser?.id != userId) return;
+      if (!_sessionContextIsCurrent(userId, revision)) return;
       // Re-read the complete loaded prefix instead of appending the page
       // snapshot. A realtime INSERT may have shifted offset-based pages while
       // this request was in flight; appending would then drop the new row or
@@ -198,17 +211,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               .order('created_at', ascending: false)
               .order('id', ascending: false)
               .range(0, loadedCount - 1);
-      if (!mounted || _client.auth.currentUser?.id != userId) return;
+      if (!_sessionContextIsCurrent(userId, revision)) return;
       _hasMore = nextRows.length == _pageSize;
       setState(() => _future = Future.value(refreshedRows));
     } catch (_) {
-      if (mounted) {
+      if (_sessionContextIsCurrent(userId, revision)) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Could not load older notifications.' : 'تعذّر تحميل الإشعارات الأقدم.'),
         ));
       }
     } finally {
-      if (mounted) setState(() => _loadingMore = false);
+      if (mounted && revision == _loadRevision) {
+        setState(() => _loadingMore = false);
+      }
     }
   }
 
@@ -216,15 +231,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (row['read_at'] != null) return;
     try {
       final user = _client.auth.currentUser;
-      if (user == null) return;
+      if (user == null || user.id != _sessionUserId) return;
+      final revision = _loadRevision;
       final readAt = DateTime.now().toUtc().toIso8601String();
       await _client
           .from('notifications')
           .update({'read_at': readAt})
           .eq('id', row['id'])
           .eq('user_id', user.id);
-      if (!mounted || _client.auth.currentUser?.id != user.id) return;
+      if (!_sessionContextIsCurrent(user.id, revision)) return;
       final rows = await _future;
+      if (!_sessionContextIsCurrent(user.id, revision)) return;
       final index = rows.indexWhere(
         (item) => item['id'].toString() == row['id'].toString(),
       );
