@@ -158,7 +158,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
     });
     if (nextWilaya != null && (clearWilaya == false) && (wilayaId != null)) {
       try {
-        final rows = await _client.from('communes').select('id,name_ar,name_fr').eq('wilaya_id', nextWilaya).eq('is_active', true).order('name_ar', ascending: false);
+        final rows = await _client.from('communes').select('id,code,name_ar,name_fr').eq('wilaya_id', nextWilaya).eq('is_active', true).order('code', ascending: true);
         if (mounted && _wilayaId == nextWilaya) setState(() => _communes = rows.cast<Map<String, dynamic>>());
       } catch (_) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppText.get(context, 'تعذّر تحميل البلديات.', 'Impossible de charger les communes.'))));
@@ -406,7 +406,7 @@ class _CustomerDirectoryScreenState extends State<CustomerDirectoryScreen> {
                     ),
                     items: [
                       DropdownMenuItem<String>(value: null, child: Text(fr ? 'Toutes les communes' : 'كل البلديات')),
-                      ..._communes.asMap().entries.map((entry) => DropdownMenuItem<String>(value: entry.value['id'].toString(), child: Text('${entry.key + 1} - ${_name(entry.value, fr)}'))),
+                      ..._communes.asMap().entries.map((entry) => DropdownMenuItem<String>(value: entry.value['id'].toString(), child: Text('${entry.value['code']} ${_name(entry.value, fr)}'))),
                     ],
                     onChanged: _wilayaId == null ? null : (value) => _applyFilters(communeId: value, clearCommune: value == null),
                   ),
