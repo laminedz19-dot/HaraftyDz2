@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/widgets/sticky_bottom_action.dart';
 
 import '../../core/app_text.dart';
 
@@ -224,15 +225,7 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
             ),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _uploading ? null : _addImage,
-          backgroundColor: const Color(0xFF193A63),
-          foregroundColor: Colors.white,
-          icon: _uploading
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Icon(Icons.add_photo_alternate_outlined),
-          label: Text(_uploading ? (fr ? 'Uploading...' : 'جارٍ الرفع...') : (fr ? 'Add photo' : 'إضافة صورة')),
-        ),
+
         body: FutureBuilder<List<dynamic>>(
           future: _itemsFuture,
           builder: (context, snapshot) {
@@ -338,6 +331,14 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
               ),
             );
           },
+        ),
+        bottomNavigationBar: StickyBottomAction(
+          label: _uploading
+              ? (fr ? 'Uploading...' : 'جارٍ الرفع...')
+              : (fr ? 'Add photo' : 'إضافة صورة'),
+          icon: Icons.add_photo_alternate_outlined,
+          loading: _uploading,
+          onPressed: _addImage,
         ),
       ),
     );
