@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_text.dart';
-import '../core/widgets/sticky_bottom_action.dart';
+import '../../core/widgets/sticky_bottom_action.dart';
 
 class PasswordRecoveryScreen extends StatefulWidget {
   const PasswordRecoveryScreen({super.key, required this.onCompleted});
