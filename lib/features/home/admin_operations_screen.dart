@@ -143,6 +143,9 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
   }
 
   Future<void> _openReceipt(Map<String, dynamic> row) async {
+    final sessionUserId = _client.auth.currentUser?.id;
+    final sessionRevision = _sessionRevision;
+    if (sessionUserId == null) return;
     final path = row['receipt_path']?.toString().trim() ?? '';
     if (path.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -347,7 +350,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
     identifier.dispose();
     instructionsAr.dispose();
     instructionsFr.dispose();
-    if (result != true) return;
+    if (result != true || !mounted || _client.auth.currentUser?.id != sessionUserId || sessionRevision != _sessionRevision) return;
 
     final id = method['id'].toString();
     setState(() => _updatingId = id);
@@ -356,7 +359,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
           .from('payment_methods')
           .update({
             ...values,
-            'updated_by': _client.auth.currentUser!.id,
+            'updated_by': sessionUserId,
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', id)
@@ -375,17 +378,17 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         ));
       }
     } finally {
-      if (mounted) setState(() => _updatingId = null);
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) setState(() => _updatingId = null);
     }
   }
 
   Future<void> _reviewSubscription(
     Map<String, dynamic> row, {
+    required bool approve,
+  }) async {
     final sessionUserId = _client.auth.currentUser?.id;
     final sessionRevision = _sessionRevision;
     if (sessionUserId == null) return;
-    required bool approve,
-  }) async {
     final id = row['id'].toString();
     String? reason;
     if (!approve) {
@@ -395,7 +398,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         confirm: _fr ? 'Reject' : 'تأكيد الرفض',
         required: true,
       );
-      if (reason == null) return;
+      if (reason == null || !mounted || _client.auth.currentUser?.id != sessionUserId || sessionRevision != _sessionRevision) return;
     }
     setState(() => _updatingId = id);
     try {
@@ -416,6 +419,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
           );
         }
       }
+      if (!mounted || _client.auth.currentUser?.id != sessionUserId || sessionRevision != _sessionRevision) return;
       final subscriptionStart = subscriptionStartAfterCurrent(
         now,
         latestActiveEnd: latestActiveEnd,
@@ -445,7 +449,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
           .eq('status', 'pending_review')
           .select('id');
       if (result.isEmpty) throw StateError('Subscription was already reviewed.');
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(approve
               ? (_fr ? 'Subscription approved.' : 'تمت الموافقة على الاشتراك.')
@@ -454,7 +458,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         setState(_refresh);
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Unable to review this subscription.' : 'تعذّرت مراجعة الاشتراك. تحقق من الصلاحيات وحالة الطلب.'),
         ));
@@ -466,11 +470,11 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
 
   Future<void> _reviewDeletion(
     Map<String, dynamic> row, {
+    required bool approve,
+  }) async {
     final sessionUserId = _client.auth.currentUser?.id;
     final sessionRevision = _sessionRevision;
     if (sessionUserId == null) return;
-    required bool approve,
-  }) async {
     final id = row['id'].toString();
     final note = await _askText(
       title: approve
@@ -494,7 +498,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
           .eq('status', 'requested')
           .select('id');
       if (result.isEmpty) throw StateError('Deletion request was already reviewed.');
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(approve
               ? (_fr ? 'Request approved for processing.' : 'تمت الموافقة على الطلب لإحالته للمعالجة.')
@@ -503,7 +507,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         setState(_refresh);
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Unable to update this request.' : 'تعذّر تحديث الطلب. تحقق من الصلاحيات وحالة الطلب.'),
         ));
@@ -515,11 +519,11 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
 
   Future<void> _reviewVerification(
     Map<String, dynamic> row, {
+    required bool approve,
+  }) async {
     final sessionUserId = _client.auth.currentUser?.id;
     final sessionRevision = _sessionRevision;
     if (sessionUserId == null) return;
-    required bool approve,
-  }) async {
     final id = row['id'].toString();
     final note = await _askText(
       title: approve
@@ -541,14 +545,14 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
           .update({
             'status': approve ? 'approved' : 'rejected',
             'reviewer_note': note.isEmpty ? null : note,
-            'reviewed_by': _client.auth.currentUser!.id,
+            'reviewed_by': sessionUserId,
             'reviewed_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', id)
           .eq('status', 'pending')
           .select('id');
       if (result.isEmpty) throw StateError('Verification request was already reviewed.');
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(approve
               ? (_fr
@@ -559,7 +563,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         setState(_refresh);
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Unable to review this verification request.' : 'تعذّرت مراجعة طلب التوثيق. تحقق من الصلاحيات وحالة الطلب.'),
         ));
