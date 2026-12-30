@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -20,16 +22,41 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
   bool _loading = true;
   String? _error;
   int _loadRevision = 0;
+  int _sessionRevision = 0;
+  String? _sessionUserId;
+  StreamSubscription<AuthState>? _authSubscription;
   bool get _fr => AppText.isFrench(context);
 
   @override
   void initState() {
     super.initState();
+    _sessionUserId = _client.auth.currentUser?.id;
+    _authSubscription = _client.auth.onAuthStateChange.listen((state) {
+      final nextUserId = state.session?.user.id;
+      if (nextUserId == _sessionUserId) return;
+      _sessionUserId = nextUserId;
+      _sessionRevision++;
+      _loadRevision++;
+      if (!mounted) return;
+      setState(() {
+        _services = [];
+        _error = null;
+        _loading = nextUserId != null;
+      });
+      if (nextUserId != null) _load();
+    });
     _load();
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
     final userId = _client.auth.currentUser?.id;
+    final sessionRevision = _sessionRevision;
     final revision = ++_loadRevision;
     if (userId == null) {
       if (mounted) {
@@ -49,7 +76,8 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
           .order('title');
       if (!mounted ||
           _client.auth.currentUser?.id != userId ||
-          revision != _loadRevision) return;
+          revision != _loadRevision ||
+          sessionRevision != _sessionRevision) return;
       setState(() {
         _services = rows.cast<Map<String, dynamic>>();
         _loading = false;
@@ -57,7 +85,8 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
     } catch (_) {
       if (!mounted ||
           _client.auth.currentUser?.id != userId ||
-          revision != _loadRevision) return;
+          revision != _loadRevision ||
+          sessionRevision != _sessionRevision) return;
       setState(() {
         _loading = false;
         _error = _fr ? 'Impossible de charger vos services.' : 'تعذّر تحميل خدماتك. حاول مجدداً.';
@@ -67,6 +96,7 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
 
   Future<void> _openEditor([Map<String, dynamic>? service]) async {
     final userId = _client.auth.currentUser?.id;
+    final sessionRevision = _sessionRevision;
     if (userId == null) return;
     final title = TextEditingController(text: service?['title']?.toString() ?? '');
     final description = TextEditingController(text: service?['description']?.toString() ?? '');
@@ -98,7 +128,7 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
                 FilledButton(
                   onPressed: () async {
                     if (!formKey.currentState!.validate()) return;
-                    if (_client.auth.currentUser?.id != userId) {
+                    if (_client.auth.currentUser?.id != userId || sessionRevision != _sessionRevision) {
                       if (sheetContext.mounted) Navigator.pop(sheetContext);
                       return;
                     }
@@ -122,11 +152,11 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
                         await _client.from('artisan_services').update(payload).eq('id', service['id']).eq('artisan_id', userId);
                       }
                       if (sheetContext.mounted) Navigator.pop(sheetContext);
-                      if (mounted && _client.auth.currentUser?.id == userId) {
+                      if (mounted && _client.auth.currentUser?.id == userId && sessionRevision == _sessionRevision) {
                         await _load();
                       }
                     } catch (_) {
-                      if (sheetContext.mounted && _client.auth.currentUser?.id == userId) {
+                      if (sheetContext.mounted && _client.auth.currentUser?.id == userId && sessionRevision == _sessionRevision) {
                         ScaffoldMessenger.of(sheetContext).showSnackBar(SnackBar(content: Text(_fr ? 'Enregistrement impossible.' : 'تعذّر حفظ الخدمة. حاول مجدداً.')));
                       }
                     }
@@ -144,15 +174,16 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
 
   Future<void> _toggle(Map<String, dynamic> service, bool active) async {
     final userId = _client.auth.currentUser?.id;
+    final sessionRevision = _sessionRevision;
     if (userId == null) return;
     try {
       await _client.from('artisan_services').update({'is_active': active})
           .eq('id', service['id'])
           .eq('artisan_id', userId);
-      if (!mounted || _client.auth.currentUser?.id != userId) return;
+      if (!mounted || _client.auth.currentUser?.id != userId || sessionRevision != _sessionRevision) return;
       await _load();
     } catch (_) {
-      if (mounted && _client.auth.currentUser?.id == userId) {
+      if (mounted && _client.auth.currentUser?.id == userId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_fr ? 'Modification impossible.' : 'تعذّر تحديث الخدمة.')));
       }
     }
@@ -160,6 +191,7 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
 
   Future<void> _delete(Map<String, dynamic> service) async {
     final userId = _client.auth.currentUser?.id;
+    final sessionRevision = _sessionRevision;
     if (userId == null) return;
     final confirm = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
       title: Text(_fr ? 'Supprimer ce service ?' : 'حذف هذه الخدمة؟'),
@@ -169,15 +201,15 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
         FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(_fr ? 'Supprimer' : 'حذف')),
       ],
     ));
-    if (confirm != true || !mounted || _client.auth.currentUser?.id != userId) return;
+    if (confirm != true || !mounted || _client.auth.currentUser?.id != userId || sessionRevision != _sessionRevision) return;
     try {
       await _client.from('artisan_services').delete()
           .eq('id', service['id'])
           .eq('artisan_id', userId);
-      if (!mounted || _client.auth.currentUser?.id != userId) return;
+      if (!mounted || _client.auth.currentUser?.id != userId || sessionRevision != _sessionRevision) return;
       await _load();
     } catch (_) {
-      if (mounted && _client.auth.currentUser?.id == userId) {
+      if (mounted && _client.auth.currentUser?.id == userId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_fr ? 'Suppression impossible.' : 'تعذّر حذف الخدمة.')));
       }
     }
