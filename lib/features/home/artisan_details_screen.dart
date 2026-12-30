@@ -125,6 +125,13 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
   }
 
   Future<void> _requestService(Map<String, dynamic> service) async {
+    final requestUserId = _client.auth.currentUser?.id;
+    if (widget.isGuest || requestUserId == null) {
+      widget.onRequireSignIn?.call();
+      return;
+    }
+    if (_sending) return;
+
     final description = TextEditingController();
     DateTime? proposedAt;
     TimeOfDay? proposedTime;
@@ -204,24 +211,24 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
       ),
     );
 
-    if (confirmed != true || !mounted) {
+    if (confirmed != true || !mounted || _client.auth.currentUser?.id != requestUserId) {
       description.dispose();
       return;
     }
 
     setState(() => _sending = true);
     try {
-      final currentUser = _client.auth.currentUser;
-      if (currentUser == null) throw StateError('No signed-in customer');
+      if (_client.auth.currentUser?.id != requestUserId) return;
       final payload = <String, dynamic>{
-        'customer_id': currentUser.id,
+        'customer_id': requestUserId,
         'artisan_id': widget.artisanId,
         'description': 'الخدمة: ${service['title']}\n${description.text.trim()}',
         if (proposedAt != null && proposedTime != null)
           'proposed_at': DateTime(proposedAt!.year, proposedAt!.month, proposedAt!.day, proposedTime!.hour, proposedTime!.minute).toUtc().toIso8601String(),
       };
+      if (_client.auth.currentUser?.id != requestUserId) return;
       await _client.from('service_requests').insert(payload);
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == requestUserId) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_fr ? 'Your request was sent successfully.' : 'تم إرسال طلبك للحرفي بنجاح.')));
       }
     } catch (_) {
@@ -242,6 +249,7 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
     }
     if (user.id == widget.artisanId || _sending) return;
 
+    final reporterUserId = user.id;
     final details = TextEditingController();
     final confirmed = await showDialog<bool>(
       context: context,
@@ -276,20 +284,21 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
       details.dispose();
       return;
     }
-    if (!mounted) {
+    if (!mounted || _client.auth.currentUser?.id != reporterUserId) {
       details.dispose();
       return;
     }
 
     setState(() => _sending = true);
     try {
+      if (_client.auth.currentUser?.id != reporterUserId) return;
       await _client.from('reports').insert({
-        'reporter_id': user.id,
+        'reporter_id': reporterUserId,
         'target_user_id': widget.artisanId,
         'reason': 'artisan_profile',
         'details': details.text.trim().isEmpty ? null : details.text.trim(),
       });
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == reporterUserId) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr
               ? 'Your report was sent to the moderation team.'
@@ -297,7 +306,7 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
         ));
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == reporterUserId) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr
               ? 'Unable to send the report. Please try again.'
