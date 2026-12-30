@@ -24,6 +24,7 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
   List<Map<String, dynamic>> _quotes = [];
   bool _loading = true;
   bool _busy = false;
+  String? _busyRequestId;
   int _loadRevision = 0;
   bool get _fr => AppText.isFrench(context);
 
@@ -36,6 +37,10 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
   @override
   void didUpdateWidget(covariant ServiceQuotesPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.requestId != widget.requestId) {
+      _busy = false;
+      _busyRequestId = null;
+    }
     if (oldWidget.requestId != widget.requestId ||
         oldWidget.isArtisan != widget.isArtisan ||
         oldWidget.requestPending != widget.requestPending) {
@@ -149,7 +154,10 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
       note.dispose();
       return;
     }
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _busyRequestId = requestId;
+    });
     try {
       await _client.from('service_quotes').insert({
         'request_id': requestId,
@@ -169,9 +177,12 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
     } finally {
       amount.dispose();
       note.dispose();
-      if (mounted &&
-          _client.auth.currentUser?.id == user.id &&
-          widget.requestId == requestId) setState(() => _busy = false);
+      if (mounted && _busyRequestId == requestId) {
+        setState(() {
+          _busy = false;
+          _busyRequestId = null;
+        });
+      }
     }
   }
 
@@ -182,7 +193,10 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
         user.id != _client.auth.currentUser?.id ||
         quote['request_id']?.toString() != requestId ||
         quote['status'] != 'pending') return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _busyRequestId = requestId;
+    });
     try {
       final updated = await _client.from('service_quotes')
           .update({'status': status})
@@ -204,9 +218,12 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
         await _load();
       }
     } finally {
-      if (mounted &&
-          _client.auth.currentUser?.id == user.id &&
-          widget.requestId == requestId) setState(() => _busy = false);
+      if (mounted && _busyRequestId == requestId) {
+        setState(() {
+          _busy = false;
+          _busyRequestId = null;
+        });
+      }
     }
   }
 
