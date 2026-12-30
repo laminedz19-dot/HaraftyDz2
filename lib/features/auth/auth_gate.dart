@@ -110,6 +110,7 @@ class _AuthGateState extends State<AuthGate> {
         final role = snapshot.data!;
         if (role == 'customer') {
           return CustomerDirectoryScreen(
+            key: ValueKey('customer-${user.id}'),
             onLocaleChanged: widget.onLocaleChanged,
             onRoleChanged: () {
               if (mounted) setState(() => _authRevision++);
@@ -118,6 +119,7 @@ class _AuthGateState extends State<AuthGate> {
         }
         if (role == 'artisan') {
           return ArtisanProfileScreen(
+            key: ValueKey('artisan-${user.id}'),
             displayName: user.userMetadata?['full_name']?.toString() ??
                 user.email ??
                 'حرفي حرفتي',
@@ -125,6 +127,7 @@ class _AuthGateState extends State<AuthGate> {
           );
         }
         return RoleHomeScreen(
+          key: ValueKey('role-${user.id}'),
           role: role,
           displayName: user.userMetadata?['full_name']?.toString() ??
               user.email ??
