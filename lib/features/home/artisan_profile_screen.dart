@@ -107,11 +107,11 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
       ]);
       final profile = results[2] as Map<String, dynamic>?;
       final contact = results[3] as Map<String, dynamic>?;
-      final activeSubscriptions = results[3] as List;
-      final totalRequests = results[4] as int;
-      final pendingRequests = results[5] as int;
-      final acceptedRequests = results[6] as int;
-      final completedRequests = results[7] as int;
+      final activeSubscriptions = results[4] as List;
+      final totalRequests = results[5] as int;
+      final pendingRequests = results[6] as int;
+      final acceptedRequests = results[7] as int;
+      final completedRequests = results[8] as int;
       final categories = (results[0] as List).cast<Map<String, dynamic>>();
       final wilayas = (results[1] as List).cast<Map<String, dynamic>>();
       List<Map<String, dynamic>> communes = [];
