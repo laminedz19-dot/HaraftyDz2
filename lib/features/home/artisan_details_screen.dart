@@ -264,7 +264,7 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: Text(_fr ? 'Cancel' : 'إلغاء'),
           ),
-          FilledButton(
+          ElevatedButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: Text(_fr ? 'Send report' : 'إرسال البلاغ'),
           ),
