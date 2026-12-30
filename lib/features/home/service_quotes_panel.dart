@@ -32,20 +32,47 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant ServiceQuotesPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.requestId != widget.requestId ||
+        oldWidget.isArtisan != widget.isArtisan ||
+        oldWidget.requestPending != widget.requestPending) {
+      _load();
+    }
+  }
+
   Future<void> _load() async {
     final user = _client.auth.currentUser;
-    if (user == null) return;
+    final requestId = widget.requestId;
+    if (user == null) {
+      if (mounted) {
+        setState(() {
+          _quotes = [];
+          _loading = false;
+        });
+      }
+      return;
+    }
     setState(() => _loading = true);
     try {
       final rows = await _client
           .from('service_quotes')
           .select('id,amount,currency,note,status,expires_at,accepted_at,created_at')
-          .eq('request_id', widget.requestId)
+          .eq('request_id', requestId)
           .order('created_at', ascending: false);
-      if (!mounted || _client.auth.currentUser?.id != user.id) return;
-      setState(() { _quotes = rows.cast<Map<String, dynamic>>(); _loading = false; });
+      if (!mounted ||
+          _client.auth.currentUser?.id != user.id ||
+          widget.requestId != requestId) return;
+      setState(() {
+        _quotes = rows.cast<Map<String, dynamic>>();
+        _loading = false;
+      });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (!mounted ||
+          _client.auth.currentUser?.id != user.id ||
+          widget.requestId != requestId) return;
+      setState(() => _loading = false);
     }
   }
 
