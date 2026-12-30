@@ -234,6 +234,82 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
     }
   }
 
+  Future<void> _reportArtisan() async {
+    final user = _client.auth.currentUser;
+    if (widget.isGuest || user == null) {
+      widget.onRequireSignIn?.call();
+      return;
+    }
+    if (user.id == widget.artisanId || _sending) return;
+
+    final details = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_fr ? 'Report this artisan' : 'الإبلاغ عن هذا الحرفي'),
+        content: TextField(
+          controller: details,
+          minLines: 2,
+          maxLines: 5,
+          maxLength: 1000,
+          decoration: InputDecoration(
+            hintText: _fr
+                ? 'Explain the reason (optional)'
+                : 'اشرح سبب البلاغ (اختياري)',
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(_fr ? 'Cancel' : 'إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(_fr ? 'Send report' : 'إرسال البلاغ'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) {
+      details.dispose();
+      return;
+    }
+    if (!mounted) {
+      details.dispose();
+      return;
+    }
+
+    setState(() => _sending = true);
+    try {
+      await _client.from('reports').insert({
+        'reporter_id': user.id,
+        'target_user_id': widget.artisanId,
+        'reason': 'artisan_profile',
+        'details': details.text.trim().isEmpty ? null : details.text.trim(),
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr
+              ? 'Your report was sent to the moderation team.'
+              : 'تم إرسال بلاغك إلى فريق الإشراف.'),
+        ));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(_fr
+              ? 'Unable to send the report. Please try again.'
+              : 'تعذّر إرسال البلاغ. حاول مرة أخرى.'),
+        ));
+      }
+    } finally {
+      details.dispose();
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final fr = _fr;
@@ -246,6 +322,12 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
           backgroundColor: const Color(0xFF193A63),
           foregroundColor: Colors.white,
           actions: [
+            if (!widget.isGuest)
+              IconButton(
+                onPressed: _sending ? null : _reportArtisan,
+                tooltip: fr ? 'Report artisan' : 'الإبلاغ عن الحرفي',
+                icon: const Icon(Icons.flag_outlined),
+              ),
             TextButton(
               onPressed: () => widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr')),
               child: Text(fr ? 'العربية' : 'Français', style: const TextStyle(color: Colors.white)),
