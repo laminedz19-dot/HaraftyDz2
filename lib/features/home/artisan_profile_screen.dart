@@ -272,11 +272,18 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
       _notice = null;
     });
     if (value == null) return;
+    final userId = _client.auth.currentUser?.id;
+    final revision = _loadRevision;
+    if (userId == null) return;
     try {
       final rows = await _client.from('communes').select('id,code,name_ar,name_fr').eq('wilaya_id', value).eq('is_active', true).order('code', ascending: true);
-      if (mounted && _wilayaId == value) setState(() => _communes = rows.cast<Map<String, dynamic>>());
+      if (mounted && revision == _loadRevision && _client.auth.currentUser?.id == userId && _wilayaId == value) {
+        setState(() => _communes = rows.cast<Map<String, dynamic>>());
+      }
     } catch (_) {
-      if (mounted) setState(() => _error = _fr ? 'Impossible de charger les communes.' : 'تعذّر تحميل البلديات.');
+      if (mounted && revision == _loadRevision && _client.auth.currentUser?.id == userId) {
+        setState(() => _error = _fr ? 'Impossible de charger les communes.' : 'تعذّر تحميل البلديات.');
+      }
     }
   }
 
