@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_text.dart';
+import '../../core/widgets/sticky_bottom_action.dart';
 
 const _emeraldDeep = Color(0xFF102744);
 const _emerald = Color(0xFF193A63);
@@ -158,6 +159,14 @@ class _SignInScreenState extends State<SignInScreen> {
     final fr = AppText.isFrench(context);
     return Scaffold(
       backgroundColor: _paper,
+      bottomNavigationBar: StickyBottomAction(
+        label: _createAccount
+            ? (fr ? 'Créer mon compte' : 'إنشاء الحساب')
+            : (fr ? 'Se connecter' : 'تسجيل الدخول'),
+        icon: _createAccount ? Icons.person_add_alt_1_rounded : Icons.login_rounded,
+        loading: _busy,
+        onPressed: _submit,
+      ),
       body: SafeArea(
         bottom: false,
         child: LayoutBuilder(
@@ -241,21 +250,6 @@ class _SignInScreenState extends State<SignInScreen> {
                                 padding: const EdgeInsets.only(top: 8),
                                 child: Text(fr ? '8 caractères minimum.' : 'ثمانية أحرف على الأقل لكلمة المرور.', style: const TextStyle(color: Color(0xFF68736D), fontSize: 12)),
                               ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              height: 54,
-                              child: FilledButton(
-                                onPressed: _busy ? null : _submit,
-                                style: FilledButton.styleFrom(backgroundColor: _emerald, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)), elevation: 2),
-                                child: _busy
-                                    ? const SizedBox(width: 21, height: 21, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                    : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                        Icon(_createAccount ? Icons.person_add_alt_1_rounded : Icons.login_rounded, size: 20),
-                                        const SizedBox(width: 9),
-                                        Text(_createAccount ? (fr ? 'Créer mon compte' : 'إنشاء الحساب') : (fr ? 'Se connecter' : 'تسجيل الدخول'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                                      ]),
-                              ),
-                            ),
                             const SizedBox(height: 12),
                             OutlinedButton.icon(
                               onPressed: _busy ? null : widget.onBrowseGuest,
