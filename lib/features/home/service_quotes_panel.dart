@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -26,11 +28,30 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
   bool _busy = false;
   String? _busyRequestId;
   int _loadRevision = 0;
+  int _sessionRevision = 0;
+  String? _activeUserId;
+  late final StreamSubscription<AuthState> _authSubscription;
   bool get _fr => AppText.isFrench(context);
 
   @override
   void initState() {
     super.initState();
+    _activeUserId = _client.auth.currentUser?.id;
+    _authSubscription = _client.auth.onAuthStateChange.listen((data) {
+      final nextUserId = data.session?.user.id;
+      if (nextUserId == _activeUserId) return;
+      _activeUserId = nextUserId;
+      _sessionRevision++;
+      _loadRevision++;
+      if (!mounted) return;
+      setState(() {
+        _quotes = [];
+        _loading = true;
+        _busy = false;
+        _busyRequestId = null;
+      });
+      _load();
+    });
     _load();
   }
 
@@ -50,6 +71,7 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
 
   Future<void> _load() async {
     final user = _client.auth.currentUser;
+    final sessionRevision = _sessionRevision;
     final requestId = widget.requestId;
     final revision = ++_loadRevision;
     if (user == null) {
@@ -70,6 +92,7 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
           .order('created_at', ascending: false);
       if (!mounted ||
           _client.auth.currentUser?.id != user.id ||
+          sessionRevision != _sessionRevision ||
           widget.requestId != requestId ||
           revision != _loadRevision) return;
       setState(() {
@@ -94,6 +117,7 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
 
   Future<void> _createQuote() async {
     final user = _client.auth.currentUser;
+    final sessionRevision = _sessionRevision;
     final requestId = widget.requestId;
     if (user == null || user.id != _client.auth.currentUser?.id || !widget.isArtisan || !widget.requestPending) return;
     final amount = TextEditingController();
@@ -141,7 +165,9 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
       ),
     );
     final parsed = num.tryParse(amount.text.trim().replaceAll(',', '.'));
-    if (submitted != true || !_quoteContextIsCurrent(user.id, requestId)) {
+    if (submitted != true ||
+        sessionRevision != _sessionRevision ||
+        !_quoteContextIsCurrent(user.id, requestId)) {
       amount.dispose();
       note.dispose();
       return;
@@ -177,7 +203,10 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
     } finally {
       amount.dispose();
       note.dispose();
-      if (mounted && _busyRequestId == requestId) {
+      if (mounted &&
+          sessionRevision == _sessionRevision &&
+          _client.auth.currentUser?.id == user.id &&
+          _busyRequestId == requestId) {
         setState(() {
           _busy = false;
           _busyRequestId = null;
@@ -188,6 +217,7 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
 
   Future<void> _changeStatus(Map<String, dynamic> quote, String status) async {
     final user = _client.auth.currentUser;
+    final sessionRevision = _sessionRevision;
     final requestId = widget.requestId;
     if (user == null ||
         user.id != _client.auth.currentUser?.id ||
@@ -207,10 +237,12 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
       if (updated.isEmpty) throw StateError('Quote status has changed.');
       if (mounted &&
           _client.auth.currentUser?.id == user.id &&
+          sessionRevision == _sessionRevision &&
           widget.requestId == requestId) await _load();
     } catch (_) {
       if (mounted &&
           _client.auth.currentUser?.id == user.id &&
+          sessionRevision == _sessionRevision &&
           widget.requestId == requestId) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'This quote could not be updated. It may have expired or changed.' : 'تعذّر تحديث العرض، ربما انتهت صلاحيته أو تغيرت حالته.'),
@@ -218,13 +250,23 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
         await _load();
       }
     } finally {
-      if (mounted && _busyRequestId == requestId) {
+      if (mounted &&
+          sessionRevision == _sessionRevision &&
+          _client.auth.currentUser?.id == user.id &&
+          widget.requestId == requestId &&
+          _busyRequestId == requestId) {
         setState(() {
           _busy = false;
           _busyRequestId = null;
         });
       }
     }
+  }
+
+  @override
+  void dispose() {
+    _authSubscription.cancel();
+    super.dispose();
   }
 
   String _status(String status) {
