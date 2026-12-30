@@ -24,6 +24,8 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
   List<Map<String, dynamic>> _quotes = [];
   bool _loading = true;
   bool _busy = false;
+  String? _busyRequestId;
+  int _loadRevision = 0;
   bool get _fr => AppText.isFrench(context);
 
   @override
@@ -35,6 +37,10 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
   @override
   void didUpdateWidget(covariant ServiceQuotesPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.requestId != widget.requestId) {
+      _busy = false;
+      _busyRequestId = null;
+    }
     if (oldWidget.requestId != widget.requestId ||
         oldWidget.isArtisan != widget.isArtisan ||
         oldWidget.requestPending != widget.requestPending) {
@@ -45,6 +51,7 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
   Future<void> _load() async {
     final user = _client.auth.currentUser;
     final requestId = widget.requestId;
+    final revision = ++_loadRevision;
     if (user == null) {
       if (mounted) {
         setState(() {
@@ -58,12 +65,13 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
     try {
       final rows = await _client
           .from('service_quotes')
-          .select('id,amount,currency,note,status,expires_at,accepted_at,created_at')
+          .select('id,request_id,artisan_id,amount,currency,note,status,expires_at,accepted_at,created_at')
           .eq('request_id', requestId)
           .order('created_at', ascending: false);
       if (!mounted ||
           _client.auth.currentUser?.id != user.id ||
-          widget.requestId != requestId) return;
+          widget.requestId != requestId ||
+          revision != _loadRevision) return;
       setState(() {
         _quotes = rows.cast<Map<String, dynamic>>();
         _loading = false;
@@ -71,14 +79,23 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
     } catch (_) {
       if (!mounted ||
           _client.auth.currentUser?.id != user.id ||
-          widget.requestId != requestId) return;
+          widget.requestId != requestId ||
+          revision != _loadRevision) return;
       setState(() => _loading = false);
     }
   }
 
+  bool _quoteContextIsCurrent(String userId, String requestId) =>
+      mounted &&
+      _client.auth.currentUser?.id == userId &&
+      widget.requestId == requestId &&
+      widget.isArtisan &&
+      widget.requestPending;
+
   Future<void> _createQuote() async {
     final user = _client.auth.currentUser;
-    if (user == null || !widget.requestPending) return;
+    final requestId = widget.requestId;
+    if (user == null || user.id != _client.auth.currentUser?.id || !widget.isArtisan || !widget.requestPending) return;
     final amount = TextEditingController();
     final note = TextEditingController();
     var expiryDays = 7;
@@ -124,7 +141,7 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
       ),
     );
     final parsed = num.tryParse(amount.text.trim().replaceAll(',', '.'));
-    if (submitted != true || !mounted) {
+    if (submitted != true || !_quoteContextIsCurrent(user.id, requestId)) {
       amount.dispose();
       note.dispose();
       return;
@@ -137,19 +154,22 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
       note.dispose();
       return;
     }
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _busyRequestId = requestId;
+    });
     try {
       await _client.from('service_quotes').insert({
-        'request_id': widget.requestId,
+        'request_id': requestId,
         'artisan_id': user.id,
         'amount': parsed,
         'currency': 'DZD',
         'note': note.text.trim().isEmpty ? null : note.text.trim(),
         'expires_at': DateTime.now().toUtc().add(Duration(days: expiryDays)).toIso8601String(),
       });
-      if (mounted && _client.auth.currentUser?.id == user.id) await _load();
+      if (_quoteContextIsCurrent(user.id, requestId)) await _load();
     } catch (_) {
-      if (mounted && _client.auth.currentUser?.id == user.id) {
+      if (_quoteContextIsCurrent(user.id, requestId)) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Unable to send the quote. Refresh and try again.' : 'تعذّر إرسال العرض. حدّث الصفحة وحاول مجدداً.'),
         ));
@@ -157,31 +177,53 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
     } finally {
       amount.dispose();
       note.dispose();
-      if (mounted) setState(() => _busy = false);
+      if (mounted && _busyRequestId == requestId) {
+        setState(() {
+          _busy = false;
+          _busyRequestId = null;
+        });
+      }
     }
   }
 
   Future<void> _changeStatus(Map<String, dynamic> quote, String status) async {
     final user = _client.auth.currentUser;
-    if (user == null || quote['status'] != 'pending') return;
-    setState(() => _busy = true);
+    final requestId = widget.requestId;
+    if (user == null ||
+        user.id != _client.auth.currentUser?.id ||
+        quote['request_id']?.toString() != requestId ||
+        quote['status'] != 'pending') return;
+    setState(() {
+      _busy = true;
+      _busyRequestId = requestId;
+    });
     try {
       final updated = await _client.from('service_quotes')
           .update({'status': status})
           .eq('id', quote['id'])
+          .eq('request_id', requestId)
           .eq('status', 'pending')
           .select('id');
       if (updated.isEmpty) throw StateError('Quote status has changed.');
-      if (mounted && _client.auth.currentUser?.id == user.id) await _load();
+      if (mounted &&
+          _client.auth.currentUser?.id == user.id &&
+          widget.requestId == requestId) await _load();
     } catch (_) {
-      if (mounted && _client.auth.currentUser?.id == user.id) {
+      if (mounted &&
+          _client.auth.currentUser?.id == user.id &&
+          widget.requestId == requestId) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'This quote could not be updated. It may have expired or changed.' : 'تعذّر تحديث العرض، ربما انتهت صلاحيته أو تغيرت حالته.'),
         ));
         await _load();
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && _busyRequestId == requestId) {
+        setState(() {
+          _busy = false;
+          _busyRequestId = null;
+        });
+      }
     }
   }
 
