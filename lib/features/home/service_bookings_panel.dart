@@ -45,15 +45,24 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
   void didUpdateWidget(covariant ServiceBookingsPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.requestStatus != widget.requestStatus ||
-        oldWidget.requestId != widget.requestId) {
+        oldWidget.requestId != widget.requestId ||
+        oldWidget.artisanId != widget.artisanId ||
+        oldWidget.isArtisan != widget.isArtisan) {
       _load();
     }
   }
 
   Future<void> _load() async {
     final userId = _client.auth.currentUser?.id;
+    final requestId = widget.requestId;
     if (userId == null) {
-      if (mounted) setState(() { _bookings = []; _loading = false; });
+      if (mounted) {
+        setState(() {
+          _bookings = [];
+          _loading = false;
+          _error = null;
+        });
+      }
       return;
     }
     setState(() { _loading = true; _error = null; });
@@ -61,15 +70,19 @@ class _ServiceBookingsPanelState extends State<ServiceBookingsPanel> {
       final rows = await _client
           .from('service_bookings')
           .select('id,customer_id,artisan_id,starts_at,ends_at,status,expires_at,created_at')
-          .eq('request_id', widget.requestId)
+          .eq('request_id', requestId)
           .order('starts_at');
-      if (!mounted || _client.auth.currentUser?.id != userId) return;
+      if (!mounted ||
+          _client.auth.currentUser?.id != userId ||
+          widget.requestId != requestId) return;
       setState(() {
         _bookings = rows.cast<Map<String, dynamic>>();
         _loading = false;
       });
     } catch (_) {
-      if (!mounted || _client.auth.currentUser?.id != userId) return;
+      if (!mounted ||
+          _client.auth.currentUser?.id != userId ||
+          widget.requestId != requestId) return;
       setState(() {
         _loading = false;
         _error = _fr
