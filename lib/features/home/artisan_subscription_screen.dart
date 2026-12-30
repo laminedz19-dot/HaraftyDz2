@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
@@ -29,6 +30,14 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
   bool _submitting = false;
   String? _error;
   String? _notice;
+  StreamSubscription<AuthState>? _authSubscription;
+  int _sessionRevision = 0;
+  String? _sessionUserId;
+
+  bool _isCurrentSession(int revision, String userId) =>
+      mounted &&
+      revision == _sessionRevision &&
+      _client.auth.currentUser?.id == userId;
 
   bool get _fr => AppText.isFrench(context);
   bool get _hasPending => _requests.any((row) => row['status'] == 'pending_review');
@@ -43,19 +52,59 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _sessionUserId = _client.auth.currentUser?.id;
+    _authSubscription = _client.auth.onAuthStateChange.listen((data) {
+      final nextUserId = data.session?.user.id;
+      if (nextUserId == _sessionUserId) return;
+      _sessionRevision++;
+      _sessionUserId = nextUserId;
+      _transaction.clear();
+      if (!mounted) return;
+      setState(() {
+        _requests = [];
+        _plans = [];
+        _paymentMethods = [];
+        _selectedPlanId = null;
+        _paymentMethod = null;
+        _receipt = null;
+        _error = null;
+        _notice = null;
+        _submitting = false;
+        _loading = nextUserId != null;
+      });
+      if (nextUserId != null) {
+        _load();
+      }
+    });
+    if (_sessionUserId == null) {
+      _loading = false;
+    } else {
+      _load();
+    }
   }
 
   @override
   void dispose() {
+    _authSubscription?.cancel();
     _transaction.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
+    final userId = _client.auth.currentUser?.id;
+    final revision = _sessionRevision;
+    if (userId == null || userId != _sessionUserId) {
+      if (mounted && revision == _sessionRevision) {
+        setState(() {
+          _loading = false;
+          _requests = [];
+          _error = null;
+        });
+      }
+      return;
+    }
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
-      final userId = _client.auth.currentUser!.id;
       final results = await Future.wait([
         _client.from('subscription_plans')
             .select('id,code,name_ar,name_fr,duration_months,price_dzd')
@@ -71,11 +120,11 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
             .eq('is_enabled', true)
             .order('code'),
       ]);
+      if (!_isCurrentSession(revision, userId)) return;
       final plans = (results[0] as List)
           .cast<Map<String, dynamic>>()
           .where((row) => row['price_dzd'] != null)
           .toList();
-      if (!mounted) return;
       setState(() {
         _plans = plans;
         _requests = (results[1] as List).cast<Map<String, dynamic>>();
@@ -90,7 +139,8 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
         _loading = false;
       });
     } catch (_) {
-      if (mounted) setState(() {
+      if (!_isCurrentSession(revision, userId)) return;
+      setState(() {
         _loading = false;
         _error = _fr
             ? 'Unable to load subscription information. Please retry.'
@@ -100,19 +150,24 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
   }
 
   Future<void> _pickReceipt() async {
+    final userId = _client.auth.currentUser?.id;
+    final revision = _sessionRevision;
+    if (userId == null || userId != _sessionUserId) return;
     try {
       final file = await _picker.pickImage(
         source: ImageSource.gallery,
         imageQuality: 88,
       );
-      if (file != null && mounted) {
+      if (!_isCurrentSession(revision, userId)) return;
+      if (file != null) {
         setState(() {
           _receipt = file;
           _error = null;
         });
       }
     } catch (_) {
-      if (mounted) setState(() {
+      if (!_isCurrentSession(revision, userId)) return;
+      setState(() {
         _error = _fr
             ? 'Unable to open the image gallery.'
             : 'تعذّر فتح معرض الصور.';
@@ -132,6 +187,9 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
   }
 
   Future<void> _submit() async {
+    final userId = _client.auth.currentUser?.id;
+    final revision = _sessionRevision;
+    if (userId == null || userId != _sessionUserId || _submitting) return;
     if (_hasPending) {
       setState(() => _error = _fr
           ? 'You already have a request waiting for review.'
@@ -147,19 +205,23 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
           : 'اختر خطة اشتراك متاحة.');
       return;
     }
-    if (_paymentMethod == null) {
+    final plan = Map<String, dynamic>.from(selected.first);
+    final paymentMethod = _paymentMethod;
+    final receipt = _receipt;
+    final transactionNumber = _transaction.text.trim();
+    if (paymentMethod == null) {
       setState(() => _error = _fr
           ? 'No payment method is currently available.'
           : 'لا توجد طريقة دفع مفعّلة حالياً.');
       return;
     }
-    if (_transaction.text.trim().isEmpty) {
+    if (transactionNumber.isEmpty) {
       setState(() => _error = _fr
           ? 'Enter the payment transaction number.'
           : 'أدخل رقم عملية الدفع.');
       return;
     }
-    if (_receipt == null) {
+    if (receipt == null) {
       setState(() => _error = _fr
           ? 'Attach a photo of the payment receipt.'
           : 'أرفق صورة وصل الدفع.');
@@ -167,24 +229,23 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
     }
 
     setState(() { _submitting = true; _error = null; _notice = null; });
-    String? uploadedPath;
     try {
-      final file = File(_receipt!.path);
+      final file = File(receipt.path);
       final size = await file.length();
+      if (!_isCurrentSession(revision, userId)) return;
       if (size > 5 * 1024 * 1024) {
         throw StateError(_fr
             ? 'The receipt image must be 5 MB or less.'
             : 'يجب ألا يتجاوز حجم صورة الوصل 5 ميغابايت.');
       }
-      final extension = _receipt!.name.split('.').last.toLowerCase();
+      final extension = receipt.name.split('.').last.toLowerCase();
       if (!['jpg', 'jpeg', 'png', 'webp'].contains(extension)) {
         throw StateError(_fr
             ? 'Use a JPG, PNG or WEBP image.'
             : 'استعمل صورة بصيغة JPG أو PNG أو WEBP.');
       }
 
-      final userId = _client.auth.currentUser!.id;
-      uploadedPath = '$userId/${DateTime.now().microsecondsSinceEpoch}.$extension';
+      final uploadedPath = '$userId/${DateTime.now().microsecondsSinceEpoch}.$extension';
       await _client.storage.from('subscription-receipts').upload(
         uploadedPath,
         file,
@@ -193,44 +254,39 @@ class _ArtisanSubscriptionScreenState extends State<ArtisanSubscriptionScreen> {
           upsert: false,
         ),
       );
+      if (!_isCurrentSession(revision, userId)) return;
 
-      final plan = selected.first;
       await _client.from('artisan_subscriptions').insert({
         'artisan_id': userId,
         'plan_id': plan['id'],
         'duration_months': plan['duration_months'],
         'price_dzd': plan['price_dzd'],
-        'transaction_number': _transaction.text.trim(),
-        'payment_method': _paymentMethod,
+        'transaction_number': transactionNumber,
+        'payment_method': paymentMethod,
         'receipt_path': uploadedPath,
       });
+      if (!_isCurrentSession(revision, userId)) return;
 
-      if (mounted) {
-        _transaction.clear();
-        setState(() {
-          _receipt = null;
-          _notice = _fr
-              ? 'Your request was sent. It will be activated after administrator review.'
-              : 'تم إرسال طلبك. يُفعّل الاشتراك بعد مراجعة المشرف والموافقة عليه.';
-        });
-        await _load();
-      }
+      _transaction.clear();
+      setState(() {
+        _receipt = null;
+        _notice = _fr
+            ? 'Your request was sent. It will be activated after administrator review.'
+            : 'تم إرسال طلبك. يُفعّل الاشتراك بعد مراجعة المشرف والموافقة عليه.';
+      });
+      await _load();
     } catch (error) {
-      if (uploadedPath != null) {
-        try {
-          await _client.storage.from('subscription-receipts').remove([uploadedPath]);
-        } catch (_) {}
-      }
-      if (mounted) {
-        final message = error is StateError
-            ? error.message.toString()
-            : (_fr
-                ? 'Could not submit the subscription request. Check the information and try again.'
-                : 'تعذّر إرسال طلب الاشتراك. تحقق من المعلومات ثم حاول مجدداً.');
-        setState(() => _error = message);
-      }
+      if (!_isCurrentSession(revision, userId)) return;
+      final message = error is StateError
+          ? error.message.toString()
+          : (_fr
+              ? 'Could not submit the subscription request. Check the information and try again.'
+              : 'تعذّر إرسال طلب الاشتراك. تحقق من المعلومات ثم حاول مجدداً.');
+      setState(() => _error = message);
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (_isCurrentSession(revision, userId)) {
+        setState(() => _submitting = false);
+      }
     }
   }
 
