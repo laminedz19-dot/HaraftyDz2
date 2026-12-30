@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_text.dart';
+import '../../core/widgets/sticky_bottom_action.dart';
 
 class PasswordRecoveryScreen extends StatefulWidget {
   const PasswordRecoveryScreen({super.key, required this.onCompleted});
@@ -70,6 +71,11 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
         backgroundColor: const Color(0xFF193A63),
         foregroundColor: Colors.white,
       ),
+      bottomNavigationBar: StickyBottomAction(
+        label: fr ? 'Enregistrer le nouveau mot de passe' : 'حفظ كلمة المرور الجديدة',
+        loading: _busy,
+        onPressed: _save,
+      ),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -114,16 +120,6 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                   Text(_message!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF9D2820))),
                 ],
                 const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: _busy ? null : _save,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF193A63),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                  child: _busy
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : Text(fr ? 'Enregistrer le nouveau mot de passe' : 'حفظ كلمة المرور الجديدة'),
-                ),
               ],
             ),
           ),
