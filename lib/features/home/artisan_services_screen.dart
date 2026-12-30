@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/widgets/sticky_bottom_action.dart';
+
 import '../../core/app_text.dart';
 
 class ArtisanServicesScreen extends StatefulWidget {
@@ -155,13 +157,6 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
             TextButton(onPressed: () => widget.onLocaleChanged(fr ? const Locale('ar') : const Locale('fr')), child: Text(fr ? 'العربية' : 'Français', style: const TextStyle(color: Colors.white))),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => _openEditor(),
-          backgroundColor: const Color(0xFF193A63),
-          foregroundColor: Colors.white,
-          icon: const Icon(Icons.add),
-          label: Text(fr ? 'Ajouter' : 'إضافة خدمة'),
-        ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : RefreshIndicator(
@@ -235,6 +230,11 @@ class _ArtisanServicesScreenState extends State<ArtisanServicesScreen> {
                   ],
                 ),
               ),
+        bottomNavigationBar: StickyBottomAction(
+          label: fr ? 'Ajouter un service' : 'إضافة خدمة',
+          icon: Icons.add,
+          onPressed: () => _openEditor(),
+        ),
       ),
     );
   }
