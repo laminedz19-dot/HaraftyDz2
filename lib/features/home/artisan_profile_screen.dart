@@ -36,6 +36,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
   final _client = Supabase.instance.client;
   StreamSubscription<AuthState>? _authSubscription;
   int _loadRevision = 0;
+  String? _activeUserId;
 
   List<Map<String, dynamic>> _categories = [];
   List<Map<String, dynamic>> _wilayas = [];
@@ -80,10 +81,14 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _activeUserId = _client.auth.currentUser?.id;
     _unreadCountFuture = _loadUnreadCount();
     _authSubscription = _client.auth.onAuthStateChange.listen((state) {
+      final nextUserId = state.session?.user.id;
+      if (nextUserId == _activeUserId) return;
+      _activeUserId = nextUserId;
       _loadRevision++;
-      if (!mounted || revision != _loadRevision || _client.auth.currentUser?.id != userId) return;
+      if (!mounted) return;
       setState(() {
         _categories = [];
         _wilayas = [];
@@ -203,7 +208,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         final rows = await _client.from('communes').select('id,code,name_ar,name_fr').eq('wilaya_id', wilayaId).eq('is_active', true).order('code', ascending: true);
         communes = rows.cast<Map<String, dynamic>>();
       }
-      if (!mounted) return;
+      if (!mounted || revision != _loadRevision || _client.auth.currentUser?.id != userId) return;
       setState(() {
         _categories = categories;
         _phone = contact?['phone']?.toString();
@@ -232,7 +237,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
     } catch (_) {
       if (mounted && revision == _loadRevision && _client.auth.currentUser?.id == userId) setState(() {
         _loading = false;
-        _error = _fr ? 'Impossible de charger votre profil. Vérifiez votre connexion ثم أعد المحاولة.' : 'تعذّر تحميل ملفك المهني. تحقق من الاتصال ثم أعد المحاولة.';
+        _error = _fr ? 'Impossible de charger votre profil. Vérifiez votre connexion et réessayez.' : 'تعذّر تحميل ملفك المهني. تحقق من الاتصال ثم أعد المحاولة.';
       });
     }
   }
