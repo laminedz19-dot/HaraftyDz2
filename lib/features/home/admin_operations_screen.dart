@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -24,6 +26,9 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
   late Future<List<dynamic>> _paymentMethodsFuture;
   late final TabController _tabs;
   String? _updatingId;
+  int _sessionRevision = 0;
+  String? _activeUserId;
+  late final StreamSubscription<AuthState> _authSubscription;
 
   bool get _fr => AppText.isFrench(context);
 
@@ -31,11 +36,32 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
   void initState() {
     super.initState();
     _tabs = TabController(length: 5, vsync: this);
+    _activeUserId = _client.auth.currentUser?.id;
     _refresh();
+    _authSubscription = _client.auth.onAuthStateChange.listen((data) {
+      final nextUserId = data.session?.user.id;
+      if (nextUserId == _activeUserId) return;
+      _activeUserId = nextUserId;
+      _sessionRevision++;
+      if (!mounted) return;
+      setState(() {
+        _updatingId = null;
+        if (nextUserId == null) {
+          _subscriptionsFuture = Future.value(<dynamic>[]);
+          _deletionsFuture = Future.value(<dynamic>[]);
+          _verificationFuture = Future.value(<dynamic>[]);
+          _plansFuture = Future.value(<dynamic>[]);
+          _paymentMethodsFuture = Future.value(<dynamic>[]);
+        } else {
+          _refresh();
+        }
+      });
+    });
   }
 
   @override
   void dispose() {
+    _authSubscription.cancel();
     _tabs.dispose();
     super.dispose();
   }
@@ -117,6 +143,9 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
   }
 
   Future<void> _openReceipt(Map<String, dynamic> row) async {
+    final sessionUserId = _client.auth.currentUser?.id;
+    final sessionRevision = _sessionRevision;
+    if (sessionUserId == null) return;
     final path = row['receipt_path']?.toString().trim() ?? '';
     if (path.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -134,7 +163,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
       );
       if (!opened) throw StateError('Unable to open receipt.');
     } catch (_) {
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Unable to open the payment receipt.' : 'تعذّر فتح وصل الدفع. تحقق من صلاحيات الوصول.'),
         ));
@@ -143,6 +172,9 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
   }
 
   Future<void> _configurePlan(Map<String, dynamic> plan) async {
+    final sessionUserId = _client.auth.currentUser?.id;
+    final sessionRevision = _sessionRevision;
+    if (sessionUserId == null) return;
     final controller = TextEditingController(
       text: plan['price_dzd']?.toString() ?? '',
     );
@@ -198,7 +230,9 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
     );
     final price = double.tryParse(controller.text.trim().replaceAll(',', '.'));
     controller.dispose();
-    if (result != true) return;
+    if (result != true || !mounted ||
+        _client.auth.currentUser?.id != sessionUserId ||
+        sessionRevision != _sessionRevision) return;
     final id = plan['id'].toString();
     setState(() => _updatingId = id);
     try {
@@ -207,13 +241,13 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
           .update({
             'price_dzd': price,
             'is_active': active,
-            'updated_by': _client.auth.currentUser!.id,
+            'updated_by': sessionUserId,
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', id)
           .select('id');
       if (updated.isEmpty) throw StateError('Plan was not updated.');
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) {
         setState(() => _plansFuture = _loadPlans());
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Subscription plan updated.' : 'تم تحديث خطة الاشتراك.'),
@@ -226,11 +260,14 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         ));
       }
     } finally {
-      if (mounted) setState(() => _updatingId = null);
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) setState(() => _updatingId = null);
     }
   }
 
   Future<void> _configurePaymentMethod(Map<String, dynamic> method) async {
+    final sessionUserId = _client.auth.currentUser?.id;
+    final sessionRevision = _sessionRevision;
+    if (sessionUserId == null) return;
     final holder = TextEditingController(text: method['account_holder']?.toString() ?? '');
     final identifier = TextEditingController(text: method['account_identifier']?.toString() ?? '');
     final instructionsAr = TextEditingController(text: method['instructions_ar']?.toString() ?? '');
@@ -313,7 +350,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
     identifier.dispose();
     instructionsAr.dispose();
     instructionsFr.dispose();
-    if (result != true) return;
+    if (result != true || !mounted || _client.auth.currentUser?.id != sessionUserId || sessionRevision != _sessionRevision) return;
 
     final id = method['id'].toString();
     setState(() => _updatingId = id);
@@ -322,13 +359,13 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
           .from('payment_methods')
           .update({
             ...values,
-            'updated_by': _client.auth.currentUser!.id,
+            'updated_by': sessionUserId,
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', id)
           .select('id');
       if (updated.isEmpty) throw StateError('Payment method was not updated.');
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) {
         setState(() => _paymentMethodsFuture = _loadPaymentMethods());
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Payment method updated.' : 'تم تحديث طريقة الدفع.'),
@@ -341,7 +378,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         ));
       }
     } finally {
-      if (mounted) setState(() => _updatingId = null);
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) setState(() => _updatingId = null);
     }
   }
 
@@ -349,6 +386,9 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
     Map<String, dynamic> row, {
     required bool approve,
   }) async {
+    final sessionUserId = _client.auth.currentUser?.id;
+    final sessionRevision = _sessionRevision;
+    if (sessionUserId == null) return;
     final id = row['id'].toString();
     String? reason;
     if (!approve) {
@@ -358,7 +398,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         confirm: _fr ? 'Reject' : 'تأكيد الرفض',
         required: true,
       );
-      if (reason == null) return;
+      if (reason == null || !mounted || _client.auth.currentUser?.id != sessionUserId || sessionRevision != _sessionRevision) return;
     }
     setState(() => _updatingId = id);
     try {
@@ -379,13 +419,14 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
           );
         }
       }
+      if (!mounted || _client.auth.currentUser?.id != sessionUserId || sessionRevision != _sessionRevision) return;
       final subscriptionStart = subscriptionStartAfterCurrent(
         now,
         latestActiveEnd: latestActiveEnd,
       );
       final changes = <String, dynamic>{
         'status': approve ? 'approved' : 'rejected',
-        'reviewed_by': _client.auth.currentUser!.id,
+        'reviewed_by': sessionUserId,
         'reviewed_at': now.toIso8601String(),
         if (approve) ...{
           'starts_at': subscriptionStart.toIso8601String(),
@@ -408,7 +449,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
           .eq('status', 'pending_review')
           .select('id');
       if (result.isEmpty) throw StateError('Subscription was already reviewed.');
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(approve
               ? (_fr ? 'Subscription approved.' : 'تمت الموافقة على الاشتراك.')
@@ -417,7 +458,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         setState(_refresh);
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Unable to review this subscription.' : 'تعذّرت مراجعة الاشتراك. تحقق من الصلاحيات وحالة الطلب.'),
         ));
@@ -431,6 +472,9 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
     Map<String, dynamic> row, {
     required bool approve,
   }) async {
+    final sessionUserId = _client.auth.currentUser?.id;
+    final sessionRevision = _sessionRevision;
+    if (sessionUserId == null) return;
     final id = row['id'].toString();
     final note = await _askText(
       title: approve
@@ -439,7 +483,9 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
       label: _fr ? 'Administrator note (optional)' : 'ملاحظة المشرف (اختيارية)',
       confirm: _fr ? 'Save decision' : 'حفظ القرار',
     );
-    if (note == null) return;
+    if (note == null || !mounted ||
+        _client.auth.currentUser?.id != sessionUserId ||
+        sessionRevision != _sessionRevision) return;
     setState(() => _updatingId = id);
     try {
       final result = await _client
@@ -452,7 +498,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
           .eq('status', 'requested')
           .select('id');
       if (result.isEmpty) throw StateError('Deletion request was already reviewed.');
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(approve
               ? (_fr ? 'Request approved for processing.' : 'تمت الموافقة على الطلب لإحالته للمعالجة.')
@@ -461,7 +507,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         setState(_refresh);
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Unable to update this request.' : 'تعذّر تحديث الطلب. تحقق من الصلاحيات وحالة الطلب.'),
         ));
@@ -475,6 +521,9 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
     Map<String, dynamic> row, {
     required bool approve,
   }) async {
+    final sessionUserId = _client.auth.currentUser?.id;
+    final sessionRevision = _sessionRevision;
+    if (sessionUserId == null) return;
     final id = row['id'].toString();
     final note = await _askText(
       title: approve
@@ -486,7 +535,9 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
       confirm: _fr ? 'Save decision' : 'حفظ القرار',
       required: !approve,
     );
-    if (note == null || (!approve && note.trim().isEmpty)) return;
+    if (note == null || (!approve && note.trim().isEmpty) || !mounted ||
+        _client.auth.currentUser?.id != sessionUserId ||
+        sessionRevision != _sessionRevision) return;
     setState(() => _updatingId = id);
     try {
       final result = await _client
@@ -494,14 +545,14 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
           .update({
             'status': approve ? 'approved' : 'rejected',
             'reviewer_note': note.isEmpty ? null : note,
-            'reviewed_by': _client.auth.currentUser!.id,
+            'reviewed_by': sessionUserId,
             'reviewed_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', id)
           .eq('status', 'pending')
           .select('id');
       if (result.isEmpty) throw StateError('Verification request was already reviewed.');
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(approve
               ? (_fr
@@ -512,7 +563,7 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         setState(_refresh);
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == sessionUserId && sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Unable to review this verification request.' : 'تعذّرت مراجعة طلب التوثيق. تحقق من الصلاحيات وحالة الطلب.'),
         ));
