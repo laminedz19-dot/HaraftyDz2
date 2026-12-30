@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -32,6 +34,9 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
   final _bio = TextEditingController();
   final _experience = TextEditingController();
   final _client = Supabase.instance.client;
+  StreamSubscription<AuthState>? _authSubscription;
+  int _loadRevision = 0;
+  String? _activeUserId;
 
   List<Map<String, dynamic>> _categories = [];
   List<Map<String, dynamic>> _wilayas = [];
@@ -76,21 +81,85 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _activeUserId = _client.auth.currentUser?.id;
     _unreadCountFuture = _loadUnreadCount();
+    _authSubscription = _client.auth.onAuthStateChange.listen((state) {
+      final nextUserId = state.session?.user.id;
+      if (nextUserId == _activeUserId) return;
+      _activeUserId = nextUserId;
+      _loadRevision++;
+      if (!mounted) return;
+      setState(() {
+        _categories = [];
+        _wilayas = [];
+        _communes = [];
+        _categoryId = null;
+        _wilayaId = null;
+        _communeId = null;
+        _available = true;
+        _trialStartedAt = null;
+        _trialEndsAt = null;
+        _paidSubscriptionEndsAt = null;
+        _totalRequests = 0;
+        _pendingRequests = 0;
+        _acceptedRequests = 0;
+        _completedRequests = 0;
+        _responseRate = 0;
+        _averageRating = 0;
+        _reviewCount = 0;
+        _phone = null;
+        _bio.clear();
+        _experience.clear();
+        _saving = false;
+        _error = null;
+        _notice = null;
+        _loading = state.session != null;
+        _unreadCountFuture = _loadUnreadCount();
+      });
+      if (state.session != null) _load();
+    });
     _load();
   }
 
   @override
   void dispose() {
+    _loadRevision++;
+    _authSubscription?.cancel();
     _bio.dispose();
     _experience.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+    final userId = _client.auth.currentUser?.id;
+    final revision = ++_loadRevision;
+    if (userId == null) {
+      if (mounted) setState(() {
+        _loading = false;
+        _categories = [];
+        _wilayas = [];
+        _communes = [];
+        _categoryId = null;
+        _wilayaId = null;
+        _communeId = null;
+        _phone = null;
+        _trialStartedAt = null;
+        _trialEndsAt = null;
+        _paidSubscriptionEndsAt = null;
+        _totalRequests = 0;
+        _pendingRequests = 0;
+        _acceptedRequests = 0;
+        _completedRequests = 0;
+        _responseRate = 0;
+        _averageRating = 0;
+        _reviewCount = 0;
+        _bio.clear();
+        _experience.clear();
+      });
+      return;
+    }
+    if (mounted) setState(() { _loading = true; _error = null; });
     try {
-      final userId = _client.auth.currentUser!.id;
       final results = await Future.wait([
         _client.from('categories').select('id,name_ar,name_fr').eq('is_active', true).order('name_ar'),
         _client.from('wilayas').select('id,code,name_ar,name_fr').eq('is_active', true).order('code', ascending: true),
@@ -139,7 +208,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         final rows = await _client.from('communes').select('id,code,name_ar,name_fr').eq('wilaya_id', wilayaId).eq('is_active', true).order('code', ascending: true);
         communes = rows.cast<Map<String, dynamic>>();
       }
-      if (!mounted) return;
+      if (!mounted || revision != _loadRevision || _client.auth.currentUser?.id != userId) return;
       setState(() {
         _categories = categories;
         _phone = contact?['phone']?.toString();
@@ -166,7 +235,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         _loading = false;
       });
     } catch (_) {
-      if (mounted) setState(() {
+      if (mounted && revision == _loadRevision && _client.auth.currentUser?.id == userId) setState(() {
         _loading = false;
         _error = _fr ? 'Impossible de charger votre profil. Vérifiez votre connexion et réessayez.' : 'تعذّر تحميل ملفك المهني. تحقق من الاتصال ثم أعد المحاولة.';
       });
@@ -203,11 +272,18 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
       _notice = null;
     });
     if (value == null) return;
+    final userId = _client.auth.currentUser?.id;
+    final revision = _loadRevision;
+    if (userId == null) return;
     try {
       final rows = await _client.from('communes').select('id,code,name_ar,name_fr').eq('wilaya_id', value).eq('is_active', true).order('code', ascending: true);
-      if (mounted && _wilayaId == value) setState(() => _communes = rows.cast<Map<String, dynamic>>());
+      if (mounted && revision == _loadRevision && _client.auth.currentUser?.id == userId && _wilayaId == value) {
+        setState(() => _communes = rows.cast<Map<String, dynamic>>());
+      }
     } catch (_) {
-      if (mounted) setState(() => _error = _fr ? 'Impossible de charger les communes.' : 'تعذّر تحميل البلديات.');
+      if (mounted && revision == _loadRevision && _client.auth.currentUser?.id == userId) {
+        setState(() => _error = _fr ? 'Impossible de charger les communes.' : 'تعذّر تحميل البلديات.');
+      }
     }
   }
 
@@ -221,9 +297,10 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
       setState(() => _error = _fr ? 'Saisissez une expérience entre 0 et 80 ans.' : 'أدخل خبرة صحيحة بين 0 و80 سنة.');
       return;
     }
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null || _saving) return;
     setState(() { _saving = true; _error = null; _notice = null; });
     try {
-      final userId = _client.auth.currentUser!.id;
       final editableProfile = {
         'category_id': _categoryId,
         'bio': _bio.text.trim().isEmpty ? null : _bio.text.trim(),
@@ -256,9 +333,9 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
       final trial = await _client
           .from('artisan_profiles')
           .select('trial_started_at,trial_ends_at')
-          .eq('user_id', _client.auth.currentUser!.id)
+          .eq('user_id', userId)
           .single();
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == userId) {
         setState(() {
           _trialStartedAt = DateTime.tryParse(trial['trial_started_at']?.toString() ?? '');
           _trialEndsAt = DateTime.tryParse(trial['trial_ends_at']?.toString() ?? '');
@@ -267,13 +344,13 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
         widget.onArtisanActivated?.call();
       }
     } catch (error) {
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == userId) {
         setState(() => _error = _fr
             ? 'Enregistrement impossible. Details: $error'
             : 'تعذّر حفظ الملف. تفاصيل الخطأ: $error');
       }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted && _client.auth.currentUser?.id == userId) setState(() => _saving = false);
     }
   }
 
