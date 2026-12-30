@@ -136,7 +136,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
       List<Map<String, dynamic>> communes = [];
       final wilayaId = profile?['wilaya_id']?.toString();
       if (wilayaId != null) {
-        final rows = await _client.from('communes').select('id,name_ar,name_fr').eq('wilaya_id', wilayaId).eq('is_active', true).order('name_ar', ascending: false);
+        final rows = await _client.from('communes').select('id,code,name_ar,name_fr').eq('wilaya_id', wilayaId).eq('is_active', true).order('code', ascending: true);
         communes = rows.cast<Map<String, dynamic>>();
       }
       if (!mounted) return;
@@ -204,7 +204,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
     });
     if (value == null) return;
     try {
-      final rows = await _client.from('communes').select('id,name_ar,name_fr').eq('wilaya_id', value).eq('is_active', true).order('name_ar', ascending: false);
+      final rows = await _client.from('communes').select('id,code,name_ar,name_fr').eq('wilaya_id', value).eq('is_active', true).order('code', ascending: true);
       if (mounted && _wilayaId == value) setState(() => _communes = rows.cast<Map<String, dynamic>>());
     } catch (_) {
       if (mounted) setState(() => _error = _fr ? 'Impossible de charger les communes.' : 'تعذّر تحميل البلديات.');
@@ -410,7 +410,7 @@ class _ArtisanProfileScreenState extends State<ArtisanProfileScreen> {
                     value: _communeId,
                     isExpanded: true,
                     decoration: InputDecoration(labelText: fr ? 'Commune *' : 'البلدية *', border: const OutlineInputBorder()),
-                    items: _communes.asMap().entries.map((entry) => DropdownMenuItem(value: entry.value['id'].toString(), child: Text('${entry.key + 1} - ${_name(entry.value)}'))).toList(),
+                    items: _communes.asMap().entries.map((entry) => DropdownMenuItem(value: entry.value['id'].toString(), child: Text('${entry.value['code']} ${_name(entry.value)}'))).toList(),
                     onChanged: _wilayaId == null ? null : (value) => setState(() { _communeId = value; _error = null; }),
                   ),
                   const SizedBox(height: 14),
