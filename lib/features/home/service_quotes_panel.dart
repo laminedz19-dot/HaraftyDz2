@@ -102,6 +102,7 @@ class _ServiceQuotesPanelState extends State<ServiceQuotesPanel> {
     } catch (_) {
       if (!mounted ||
           _client.auth.currentUser?.id != user.id ||
+          sessionRevision != _sessionRevision ||
           widget.requestId != requestId ||
           revision != _loadRevision) return;
       setState(() => _loading = false);
