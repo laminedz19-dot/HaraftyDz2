@@ -91,7 +91,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
   Future<void> _subscribeToMessages(String conversationId) async {
     if (_subscribedConversationId == conversationId) return;
 
-    if (!mounted || _client.auth.currentUser == null) return;
+    final userId = _client.auth.currentUser?.id;
+    if (!mounted || userId == null || userId != _sessionUserId) return;
 
     final previous = _messageChannel;
     _messageChannel = null;
@@ -114,7 +115,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
             column: 'conversation_id',
             value: conversationId,
           ),
-          callback: (payload) => _handleRealtimeMessage(payload, inserted: true),
+          callback: (payload) => _handleRealtimeMessage(
+            payload,
+            inserted: true,
+            expectedUserId: userId,
+          ),
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.update,
@@ -125,7 +130,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
             column: 'conversation_id',
             value: conversationId,
           ),
-          callback: (payload) => _handleRealtimeMessage(payload, inserted: false),
+          callback: (payload) => _handleRealtimeMessage(
+            payload,
+            inserted: false,
+            expectedUserId: userId,
+          ),
         );
     final activeChannel = channel.subscribe((status, error) {
       if (status == RealtimeSubscribeStatus.subscribed) {
@@ -159,8 +168,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
   void _handleRealtimeMessage(
     PostgresChangePayload payload, {
     required bool inserted,
+    required String expectedUserId,
   }) {
-    if (!mounted || _client.auth.currentUser == null) return;
+    if (!mounted ||
+        _client.auth.currentUser?.id != expectedUserId ||
+        _sessionUserId != expectedUserId) return;
     final row = Map<String, dynamic>.from(payload.newRecord);
     final messageId = row['id']?.toString();
     if (messageId == null || messageId.isEmpty) return;
@@ -174,7 +186,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final userId = _client.auth.currentUser?.id;
       if (senderId != null && senderId != userId && row['read_at'] == null) {
         final readAt = DateTime.now().toUtc().toIso8601String();
-        _markMessageRead(messageId, readAt);
+        _markMessageRead(messageId, readAt, expectedUserId);
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scrollController.hasClients) {
@@ -190,13 +202,21 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
   }
 
-  Future<void> _markMessageRead(String messageId, String readAt) async {
+  Future<void> _markMessageRead(
+    String messageId,
+    String readAt,
+    String expectedUserId,
+  ) async {
+    if (!_isSameSignedInUser(expectedUserId) ||
+        _sessionUserId != expectedUserId) return;
     try {
       await _client
           .from('messages')
           .update({'read_at': readAt})
           .eq('id', messageId);
-      if (!mounted) return;
+      if (!mounted ||
+          !_isSameSignedInUser(expectedUserId) ||
+          _sessionUserId != expectedUserId) return;
       final currentIndex = _messages.indexWhere(
         (message) => message['id'].toString() == messageId,
       );
