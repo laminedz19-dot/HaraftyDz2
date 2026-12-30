@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/widgets/sticky_bottom_action.dart';
@@ -17,6 +19,9 @@ class _ArtisanAvailabilityScreenState extends State<ArtisanAvailabilityScreen> {
   bool _loading = true;
   bool _saving = false;
   String? _error;
+  int _loadRevision = 0;
+  String? _sessionUserId;
+  StreamSubscription<AuthState>? _authSubscription;
 
   bool get _fr => AppText.isFrench(context);
 
@@ -27,15 +32,32 @@ class _ArtisanAvailabilityScreenState extends State<ArtisanAvailabilityScreen> {
   @override
   void initState() {
     super.initState();
+    _sessionUserId = _client.auth.currentUser?.id;
+    _authSubscription = _client.auth.onAuthStateChange.listen((state) {
+      final nextUserId = state.session?.user.id;
+      if (nextUserId == _sessionUserId) return;
+      _sessionUserId = nextUserId;
+      _loadRevision++;
+      if (!mounted) return;
+      setState(() {
+        _slots = [];
+        _loading = nextUserId != null;
+        _saving = false;
+        _error = null;
+      });
+      if (nextUserId != null) _load();
+    });
     _load();
   }
 
   Future<void> _load() async {
     final user = _client.auth.currentUser;
+    final revision = ++_loadRevision;
     if (user == null) {
-      if (mounted) setState(() { _slots = []; _loading = false; });
+      if (mounted) setState(() { _slots = []; _loading = false; _error = null; });
       return;
     }
+    _sessionUserId = user.id;
     setState(() { _loading = true; _error = null; });
     try {
       final rows = await _client
@@ -44,10 +66,10 @@ class _ArtisanAvailabilityScreenState extends State<ArtisanAvailabilityScreen> {
           .eq('artisan_id', user.id)
           .order('weekday')
           .order('starts_at');
-      if (!mounted || _client.auth.currentUser?.id != user.id) return;
+      if (!mounted || _client.auth.currentUser?.id != user.id || revision != _loadRevision) return;
       setState(() { _slots = rows.cast<Map<String, dynamic>>(); _loading = false; });
     } catch (_) {
-      if (mounted) setState(() {
+      if (mounted && _client.auth.currentUser?.id == user.id && revision == _loadRevision) setState(() {
         _loading = false;
         _error = _fr ? 'Impossible de charger les horaires.' : 'تعذّر تحميل أوقات العمل.';
       });
@@ -143,13 +165,14 @@ class _ArtisanAvailabilityScreenState extends State<ArtisanAvailabilityScreen> {
         ));
       }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted && _client.auth.currentUser?.id == user.id) setState(() => _saving = false);
     }
   }
 
   Future<void> _deleteSlot(Map<String, dynamic> slot) async {
     final user = _client.auth.currentUser;
-    if (user == null) return;
+    if (user == null || _saving) return;
+    setState(() => _saving = true);
     try {
       await _client.from('artisan_availability_slots')
           .delete()
@@ -157,12 +180,21 @@ class _ArtisanAvailabilityScreenState extends State<ArtisanAvailabilityScreen> {
           .eq('artisan_id', user.id);
       if (mounted && _client.auth.currentUser?.id == user.id) await _load();
     } catch (_) {
-      if (mounted) {
+      if (mounted && _client.auth.currentUser?.id == user.id) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Unable to remove this time slot.' : 'تعذّر حذف هذه الفترة.'),
         ));
       }
+    } finally {
+      if (mounted && _client.auth.currentUser?.id == user.id) setState(() => _saving = false);
     }
+  }
+
+  @override
+  void dispose() {
+    _loadRevision++;
+    _authSubscription?.cancel();
+    super.dispose();
   }
 
   @override
