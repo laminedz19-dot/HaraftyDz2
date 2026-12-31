@@ -468,7 +468,11 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         ));
       }
     } finally {
-      if (mounted) setState(() => _updatingId = null);
+      if (mounted &&
+          _client.auth.currentUser?.id == sessionUserId &&
+          sessionRevision == _sessionRevision) {
+        setState(() => _updatingId = null);
+      }
     }
   }
 
@@ -517,7 +521,11 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         ));
       }
     } finally {
-      if (mounted) setState(() => _updatingId = null);
+      if (mounted &&
+          _client.auth.currentUser?.id == sessionUserId &&
+          sessionRevision == _sessionRevision) {
+        setState(() => _updatingId = null);
+      }
     }
   }
 
@@ -573,7 +581,11 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         ));
       }
     } finally {
-      if (mounted) setState(() => _updatingId = null);
+      if (mounted &&
+          _client.auth.currentUser?.id == sessionUserId &&
+          sessionRevision == _sessionRevision) {
+        setState(() => _updatingId = null);
+      }
     }
   }
 
