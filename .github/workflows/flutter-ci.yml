@@ -179,6 +179,20 @@ jobs:
           set -uo pipefail
           : "${SUPABASE_URL:?Missing SUPABASE_URL GitHub secret}"
           : "${SUPABASE_PUBLISHABLE_KEY:?Missing SUPABASE_PUBLISHABLE_KEY GitHub secret}"
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse
+
+          host = urlparse(os.environ["SUPABASE_URL"]).hostname or ""
+          project_ref = host.split(".", 1)[0]
+          expected_ref = "dotmoiorzpowzwlyapbr"
+          print(f"Configured Supabase project reference: {project_ref}")
+          if project_ref != expected_ref:
+              raise SystemExit(
+                  "SUPABASE_URL points to a different Supabase project. "
+                  f"Expected {expected_ref}, received {project_ref or 'an invalid URL'}."
+              )
+          PY
           status=1
           for attempt in 1 2 3; do
             echo "---- APK build attempt ${attempt}/3 ----"
