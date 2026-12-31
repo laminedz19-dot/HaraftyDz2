@@ -561,7 +561,6 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                                     fit: BoxFit.cover,
                                     loadingBuilder: (context, child, progress) {
                                       if (progress == null) return child;
-                                      final total = progress.expectedTotalBytes;
                                       return SizedBox(
                                         width: 190,
                                         height: 150,
