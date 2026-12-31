@@ -182,10 +182,23 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
       metadataSaved = true;
       uploadedPath = null;
       if (_isCurrentSession(userId, revision)) {
-        setState(() => _itemsFuture = _loadFor(userId, revision));
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(_fr ? 'Photo added to your portfolio.' : 'تمت إضافة الصورة إلى معرض أعمالك.'),
-        ));
+        // Complete the upload state transition in one frame. Updating the
+        // FutureBuilder and the loading action separately can cause the route
+        // subtree to be deactivated while inherited dependents are still attached.
+        setState(() {
+          _itemsFuture = _loadFor(userId, revision);
+          _uploading = false;
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!_isCurrentSession(userId, revision)) return;
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+              _fr
+                  ? 'Photo added to your portfolio.'
+                  : 'تمت إضافة الصورة إلى معرض أعمالك.',
+            ),
+          ));
+        });
       }
     } catch (error) {
       if (uploadedPath != null && !metadataSaved &&
@@ -213,7 +226,7 @@ class _ArtisanPortfolioScreenState extends State<ArtisanPortfolioScreen> {
         ));
       }
     } finally {
-      if (_isCurrentSession(userId, revision)) {
+      if (_isCurrentSession(userId, revision) && _uploading) {
         setState(() => _uploading = false);
       }
     }
