@@ -55,13 +55,22 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
       .eq('is_active', true)
       .order('title');
 
-  Future<List<dynamic>> _loadPortfolio() async => await _client
-      .from('artisan_portfolio_items')
-      .select('id,storage_path,caption')
-      .eq('artisan_id', widget.artisanId)
-      .eq('media_type', 'image')
-      .order('sort_order')
-      .order('created_at', ascending: false);
+  Future<List<dynamic>> _loadPortfolio() async {
+    try {
+      final rows = await _client
+          .from('artisan_portfolio_items')
+          .select('id,storage_path,caption')
+          .eq('artisan_id', widget.artisanId)
+          .eq('media_type', 'image')
+          .order('sort_order')
+          .order('created_at', ascending: false);
+      debugPrint('Customer portfolio query returned ${rows.length} image records.');
+      return rows;
+    } catch (error) {
+      debugPrint('Customer portfolio query failed: $error');
+      rethrow;
+    }
+  }
 
   Future<List<dynamic>> _loadReviews() async => await _client
       .from('reviews')
@@ -483,7 +492,16 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                     child: Center(child: CircularProgressIndicator()),
                   );
                 }
-                if (snapshot.data!.isEmpty) return const SizedBox.shrink();
+                if (snapshot.data!.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: _ServiceMessage(
+                      text: fr
+                          ? 'No completed-work photos have been published yet.'
+                          : 'لم ينشر الحرفي صوراً لأعماله المنجزة بعد.',
+                    ),
+                  );
+                }
                 final photos = snapshot.data!;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -510,7 +528,16 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                                   child: Stack(
                                     children: [
                                       InteractiveViewer(
-                                        child: Image.network(url, fit: BoxFit.contain),
+                                        child: Image.network(
+                                          url,
+                                          fit: BoxFit.contain,
+                                          errorBuilder: (_, __, ___) => Center(
+                                            child: Text(
+                                              fr ? 'Image could not be loaded.' : 'تعذّر تحميل الصورة.',
+                                              style: const TextStyle(color: Colors.white),
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                       Positioned(
                                         top: 4,
@@ -532,9 +559,36 @@ class _ArtisanDetailsScreenState extends State<ArtisanDetailsScreen> {
                                     width: 190,
                                     height: 150,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => const SizedBox(
+                                    loadingBuilder: (context, child, progress) {
+                                      if (progress == null) return child;
+                                      final total = progress.expectedTotalBytes;
+                                      return SizedBox(
+                                        width: 190,
+                                        height: 150,
+                                        child: const ColoredBox(
+                                          color: Color(0xFFEAF1F8),
+                                          child: Center(child: CircularProgressIndicator()),
+                                        ),
+                                      );
+                                    },
+                                    errorBuilder: (_, __, ___) => SizedBox(
                                       width: 190,
-                                      child: ColoredBox(color: Color(0xFFEAF1F8), child: Icon(Icons.broken_image_outlined)),
+                                      height: 150,
+                                      child: ColoredBox(
+                                        color: const Color(0xFFEAF1F8),
+                                        child: Column(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            const Icon(Icons.broken_image_outlined, color: Color(0xFF193A63)),
+                                            const SizedBox(height: 6),
+                                            Text(
+                                              fr ? 'Image unavailable' : 'الصورة غير متاحة',
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(fontSize: 11, color: Color(0xFF193A63)),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   ),
                                   if ((photo['caption']?.toString() ?? '').trim().isNotEmpty)
