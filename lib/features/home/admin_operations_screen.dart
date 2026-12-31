@@ -254,7 +254,9 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         ));
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted &&
+          _client.auth.currentUser?.id == sessionUserId &&
+          sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Unable to update this plan.' : 'تعذّر تحديث الخطة. تحقق من الصلاحيات والسعر.'),
         ));
@@ -372,7 +374,9 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         ));
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted &&
+          _client.auth.currentUser?.id == sessionUserId &&
+          sessionRevision == _sessionRevision) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_fr ? 'Unable to update this payment method.' : 'تعذّر تحديث طريقة الدفع. تحقق من الصلاحيات.'),
         ));
@@ -464,7 +468,11 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         ));
       }
     } finally {
-      if (mounted) setState(() => _updatingId = null);
+      if (mounted &&
+          _client.auth.currentUser?.id == sessionUserId &&
+          sessionRevision == _sessionRevision) {
+        setState(() => _updatingId = null);
+      }
     }
   }
 
@@ -513,7 +521,11 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         ));
       }
     } finally {
-      if (mounted) setState(() => _updatingId = null);
+      if (mounted &&
+          _client.auth.currentUser?.id == sessionUserId &&
+          sessionRevision == _sessionRevision) {
+        setState(() => _updatingId = null);
+      }
     }
   }
 
@@ -569,7 +581,11 @@ class _AdminOperationsScreenState extends State<AdminOperationsScreen>
         ));
       }
     } finally {
-      if (mounted) setState(() => _updatingId = null);
+      if (mounted &&
+          _client.auth.currentUser?.id == sessionUserId &&
+          sessionRevision == _sessionRevision) {
+        setState(() => _updatingId = null);
+      }
     }
   }
 
